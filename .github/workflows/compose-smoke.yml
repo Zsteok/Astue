@@ -1,0 +1,92 @@
+name: Docker Compose smoke test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify localhost mock and container replacement
+        shell: bash
+        env:
+          AF_HOST_PORT: '18000'
+          AF_DAILY_CALLS: '0'
+          AF_MONTHLY_CALLS: '0'
+        run: |
+          set -euo pipefail
+          export AF_SECRET_DIR="$RUNNER_TEMP/astue-compose-smoke"
+          export COMPOSE_PROJECT_NAME=astue-smoke
+          install -d -m 755 "$AF_SECRET_DIR"
+          openssl rand -hex 32 > "$AF_SECRET_DIR/bearer"
+          : > "$AF_SECRET_DIR/openai"
+          chmod 444 "$AF_SECRET_DIR/bearer" "$AF_SECRET_DIR/openai"
+
+          cleanup() {
+            local status=$?
+            if [[ "$status" != 0 ]]; then
+              docker compose logs --no-color || true
+            fi
+            docker compose down --volumes || true
+          }
+          trap cleanup EXIT
+
+          docker compose config --quiet
+          docker compose up --build --wait --wait-timeout 90
+          test "$(docker compose port app 8000)" = "127.0.0.1:$AF_HOST_PORT"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          from urllib.error import HTTPError
+          from urllib.request import ProxyHandler, Request, build_opener
+          from uuid import uuid4
+
+          endpoint = "http://127.0.0.1:" + os.environ["AF_HOST_PORT"]
+          token = (Path(os.environ["AF_SECRET_DIR"]) / "bearer").read_text().strip()
+          client = build_opener(ProxyHandler({}))
+          request_id = str(uuid4())
+          body = json.dumps({"request_id": request_id, "mode": "mock", "text": "Synthetic container smoke test"}).encode()
+          task = Request(endpoint + "/tasks", body, {"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+
+          def container_id():
+              return subprocess.check_output(["docker", "compose", "ps", "-q", "app"], text=True).strip()
+
+          def check_health():
+              with client.open(endpoint + "/health", timeout=5) as response:
+                  assert response.status == 200 and json.load(response) == {"status": "ok"}
+
+          check_health()
+          with client.open(task, timeout=10) as response:
+              result = json.load(response)
+              assert response.status == 200
+              assert result["route"] == "mock" and result["request_id"] == request_id
+              assert result["answer"] == "离线检查通过"
+          before = container_id()
+          inspected = json.loads(subprocess.check_output(["docker", "inspect", before], text=True))[0]
+          assert any(item["Type"] == "volume" and item["Destination"] == "/state" for item in inspected["Mounts"])
+          assert inspected["HostConfig"]["RestartPolicy"]["Name"] == "unless-stopped"
+
+          subprocess.run(["docker", "compose", "up", "--no-build", "--force-recreate", "--wait", "--wait-timeout", "90"], check=True)
+          assert container_id() != before
+          check_health()
+          try:
+              with client.open(task, timeout=10):
+                  raise AssertionError("The recreated service accepted a duplicate request ID")
+          except HTTPError as response:
+              assert response.code == 409
+              with response:
+                  assert json.load(response)["detail"] == "Request ID already accepted"
+          print("Localhost health and mock succeeded; the named volume retained the ledger after container replacement.")
+          PY

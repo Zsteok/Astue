@@ -1,0 +1,34 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${AF_HOST_PORT:-8000}:8000"
+    volumes:
+      - state:/state
+    secrets:
+      - bearer
+      - openai
+    environment:
+      AF_API_TOKEN_FILE: /run/secrets/bearer
+      OPENAI_API_KEY_FILE: /run/secrets/openai
+      AF_LOCAL_ENABLED: "0"
+      AF_DAILY_CALLS: ${AF_DAILY_CALLS:-25}
+      AF_MONTHLY_CALLS: ${AF_MONTHLY_CALLS:-750}
+    restart: unless-stopped
+    stop_grace_period: 110s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+secrets:
+  bearer:
+    file: ${AF_SECRET_DIR:?set AF_SECRET_DIR}/bearer
+  openai:
+    file: ${AF_SECRET_DIR:?set AF_SECRET_DIR}/openai
+volumes:
+  state:
+

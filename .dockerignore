@@ -1,0 +1,6 @@
+*
+!foundry/
+!foundry/*.py
+!requirements.txt
+**/__pycache__/
+

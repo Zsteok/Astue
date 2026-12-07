@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent Foundry 便携部署手册</title>
+<style>
+:root{color-scheme:light;font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;color:#182f36;background:#edf3f3;line-height:1.72}
+*{box-sizing:border-box}body{margin:0}main{max-width:1010px;margin:auto;background:white;padding:0 56px 48px}header{margin:0 -56px;padding:58px 56px 36px;background:#153c44;color:#fff;border-bottom:6px solid #52c6ab}
+header h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.18;margin:6px 0 16px}header p{margin:10px 0;max-width:720px}.edition,.profile{color:#d5f4ed}.edition{font-size:.9rem;font-weight:600}
+nav{margin:30px 0 12px;padding:18px 22px;background:#f0f7f5;border:1px solid #d5e5e1;border-radius:9px}nav h2{margin:0;font-size:1.15rem}nav ol{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 20px;margin:8px 0;padding-left:2rem}
+a{color:#066055;text-underline-offset:.16em}a:focus-visible{outline:3px solid #007463}section{padding:25px 0;border-bottom:1px solid #d7e2e2;scroll-margin-top:10px}section h2{margin:0 0 .55em;color:#16383f;font-size:1.62rem;line-height:1.35}h3{color:#16383f;font-size:1.15rem;margin:1.55em 0 .35em}p{margin:.6em 0 .9em}p a:first-of-type{margin-inline-start:.35em}
+figure{margin:1em 0 1.2em;border:1px solid #d6e4e5;border-radius:7px;background:#f3f7f8;overflow:hidden}figcaption{background:#e3eeef;padding:6px 14px;font-size:.77rem;color:#27434c;font-weight:650}pre{overflow:auto;margin:0;padding:14px 16px;font:.86rem/1.55 "Cascadia Code",Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}code{font:inherit}
+.table{overflow:auto;margin:1em 0 1.2em}table{border-collapse:collapse;width:100%;font-size:.95rem}th,td{padding:8px 11px;border:1px solid #ccdedf;text-align:left;vertical-align:top}th{background:#e5f0ed;color:#13433c}td:first-child{font-weight:600}tr:nth-child(even) td{background:#f7fafb}footer{margin-top:25px;color:#4a6065;font-size:.88rem}
+@media(max-width:650px){main{padding:0 18px 30px}header{margin:0 -18px;padding:34px 18px 22px}nav ol{grid-template-columns:1fr 1fr}section h2{font-size:1.34rem}pre{font-size:.8rem}}
+@page{margin:15mm}@media print{body,main{background:white}main{margin:0;padding:0;max-width:none}header{margin:0;padding:0 0 8mm;color:#16383f;background:#fff;border-bottom:2pt solid #4f938b}header p{color:#16383f!important}nav{margin:8mm 0 4mm}section{padding:5mm 0}h2,h3,figcaption{break-after:avoid}tr{break-inside:avoid}thead{display:table-header-group}pre{font-size:8pt}figure{overflow:visible}p{orphans:2;widows:2}}
+</style></head><body><main id="top">
+<header><p class="edition">实施手册　｜　版本 1.0　｜　2026-12-05</p><h1>Agent Foundry 便携部署手册</h1>
+<p>从 Lenovo 笔记本的第一次离线请求，到换电脑继续开发，再到 VPS 上的全天候私有服务。</p>
+<p class="profile">Windows 11　/　RTX 4060 Laptop 8 GB　/　16 GB RAM　/　USB SSD　/　每月 US$50</p></header>
+<nav aria-label="目录"><h2>目录</h2><ol><li><a href="#start">运行路线</a></li><li><a href="#usb">SSD布局</a></li><li><a href="#windows">Windows环境</a></li><li><a href="#hardware">Lenovo硬件</a></li><li><a href="#ollama">Ollama</a></li><li><a href="#service">FastAPI与密钥</a></li><li><a href="#tests">测试与账本</a></li><li><a href="#docker">WSL2与Docker</a></li><li><a href="#vps">VPS部署</a></li><li><a href="#cost">月预算</a></li><li><a href="#backup">备份与迁移</a></li><li><a href="#plan">30天计划</a></li><li><a href="#troubleshoot">排障验收</a></li></ol></nav>
+<section id="start"><h2>01　运行路线和验收范围</h2><p>以一块外置 USB SSD 保存源码、测试、文档、模型文件和经过检查的数据库备份。在每台受信任的 Windows 电脑上安装运行环境，再从 SSD 项目根目录继续工作。Ubuntu VPS 使用自己的内部存储和独立密钥，可在笔记本关机后继续接收请求。</p>
+<div class="table"><table><thead><tr><th>阶段</th><th>运行方式</th><th>验收证据</th></tr></thead><tbody><tr><td>首次启动</td><td>原生 Windows + Python，走 mock</td><td>/health 返回 200，/tasks 返回“离线检查通过”，六项自动化测试通过</td></tr><tr><td>本地推理</td><td>原生 Windows Ollama + Qwen3 4B</td><td>中文样例返回，ollama ps 显示处理器分配，记录显存和耗时</td></tr><tr><td>云端推理</td><td>显式同意后走 Agents SDK + OpenAI Responses</td><td>返回结果及用量，控制台查到正确项目的用量</td></tr><tr><td>换机演习</td><td>另一台受信 Windows 机器，SSD 盘符允许变化</td><td>重新建环境，检查模型和数据库，mock 跑通</td></tr><tr><td>24/7 私有服务</td><td>Ubuntu 24.04 LTS + Docker Compose + SSH 隧道</td><td>重启恢复，云防火墙仅开放受限的 SSH，经隧道 mock 成功，完成独立恢复演习</td></tr></tbody></table></div>
+<p>启动包执行短文本摘要、改写和分类等同步任务。工具调用、队列、日程与结果保留可在真实需求出现后扩展。模型输出只返回给调用方，数据库记录请求编号、路由、状态与 Token 用量。服务持续可用以单机运维为目标，升级和故障会造成停机。</p></section>\n<section id="usb"><h2>02　整理 SSD，建立可迁移目录</h2><p>优先使用 USB 3.2 Gen 2（10 Gb/s）外置 SSD，1 TB 是便于保存多个模型和备份的容量建议。4B 初期也可用现有健康的 SSD。核对主机端口、线缆和盒子支持的速率，直连并留出足够空间。普通廉价 U 盘适合拷贝交付物，频繁写入数据库和缓存应优先使用 SSD。</p>
+<p>仅在 Windows 间移动时，优先使用 NTFS。确实需要跨系统直接读写时可考虑 exFAT，并让主机本地保存活动数据库及虚拟环境。NTFS 同样建议使用本机活动数据库，把一致性备份放回 SSD。格式化会清空目标盘，先备份并用磁盘管理核对型号、容量和盘符。给卷设置唯一标签 AF_PORTABLE。敏感资料建议用 BitLocker To Go（按 Windows 版本和组织策略确认）或可信的加密存储，恢复密钥放在独立密码管理器。</p>
+<figure><figcaption>目录约定</figcaption><pre><code>AF_PORTABLE:\
+  AgentFoundry\                 # 解压 ZIP 后重命名的项目根目录
+    foundry\ tests\ scripts\
+    Dockerfile  compose.yaml  requirements*.txt  README.md
+  Models\Ollama\                # Ollama blobs 与 manifests
+  Docs\                        # 本手册、版本与机器记录
+  Backups\                     # 一致性快照，可再加密
+主机内部盘
+  %LOCALAPPDATA%\AgentFoundry\venv312\
+  %LOCALAPPDATA%\AgentFoundry\state\ledger.sqlite3
+  Python / Git / VS Code / NVIDIA / Ollama / WSL2 / Docker
+VPS 内部盘
+  /opt/agent-foundry/            # 当前发布
+  /etc/agent-foundry/           # 服务专用凭据
+  Docker 命名卷 state           # 生产 SQLite</code></pre></figure>
+<p>在资源管理器打开 SSD，将启动 ZIP 的顶层目录解压到卷根，重命名为 AgentFoundry，把本手册放到 Docs。手册中的 E:、远端 IP、用户、SSH 来源网段均为示例。以下代码每个新 PowerShell 窗口都可以运行，按卷标重新发现盘符。</p>
+<figure><figcaption>PowerShell</figcaption><pre><code>Get-Volume | Where-Object DriveLetter |
+  Format-Table DriveLetter,FileSystemLabel,FileSystem,SizeRemaining
+$disk = @(Get-Volume | Where-Object {
+  $_.FileSystemLabel -eq 'AF_PORTABLE' -and $_.DriveLetter
+})
+if ($disk.Count -ne 1) { throw 'Expected one AF_PORTABLE drive' }
+$usb = &quot;$($disk[0].DriveLetter):\&quot;
+$root = Join-Path $usb 'AgentFoundry'
+if (-not (Test-Path (Join-Path $root 'requirements.txt'))) { throw 'Check archive extraction' }
+Set-Location -LiteralPath $root
+New-Item -ItemType Directory -Force (Join-Path $usb 'Docs'),(Join-Path $usb 'Backups') | Out-Null</code></pre></figure>
+<p>可用磁盘管理在每台电脑上尝试固定高位盘符，例如 P:，脚本仍使用当前卷标。避免在两台电脑同时写同一份状态。拔盘前停止开发服务、关闭占用项目目录的编辑器和终端、退出 Ollama 托盘应用、等待备份与模型写入完成，然后安全弹出。</p></section>\n<section id="windows"><h2>03　从零安装 Windows 开发环境</h2><p>使用受支持且已更新的 Windows 11 x64。先运行 winver 和 Windows Update，重启后检查 BIOS 虚拟化状态（任务管理器 → 性能 → CPU）。基础工作流只需 Python、Git 和编辑器。WSL2、Docker 和 Ollama 按阶段安装。若为企业电脑，先确认可执行软件和外置盘策略。</p>
+<figure><figcaption>PowerShell</figcaption><pre><code>winver
+winget --version
+winget source update
+winget show -e --id Python.Python.3.12
+winget install -e --id Python.Python.3.12
+winget install -e --id Git.Git
+winget install -e --id Microsoft.VisualStudioCode</code></pre></figure>
+<p>没有 winget 时检查 Microsoft Store 的 App Installer 或使用官方签名安装程序。若 Python 3.12 的 winget 安装程序版本滞后，按 Python 官方 Windows 指引选用受支持且已打补丁的 3.12 运行时。重新打开 PowerShell 后验证命令。安装器要求提高权限时通过系统提示，日常开发使用普通用户。<a href="https://learn.microsoft.com/en-us/windows/package-manager/winget/install">Microsoft WinGet</a>、<a href="https://docs.python.org/3.12/using/windows.html">Python for Windows</a>、<a href="https://git-scm.com/install/windows">Git for Windows</a>、<a href="https://code.visualstudio.com/docs/setup/windows">VS Code for Windows</a></p>
+<figure><figcaption>PowerShell</figcaption><pre><code>py -0p
+py -3.12 --version
+git --version
+code --version
+code --install-extension ms-python.python
+# 在 SSD 项目根目录执行，只对此次 PowerShell 进程设定策略。
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process
+# 若脚本由浏览器标记为下载，阅读脚本后可仅解除这两个文件的标记。
+Unblock-File -LiteralPath .\scripts\bootstrap.ps1,.\scripts\inspect.ps1
+.\scripts\bootstrap.ps1
+$py = Join-Path $env:LOCALAPPDATA 'AgentFoundry\venv312\Scripts\python.exe'
+&amp; $py -m pip check
+code .</code></pre></figure>
+<p>VS Code 通过 Ctrl+Shift+P → Python: Select Interpreter → Enter interpreter path 选择上面的 $py 路径。脚本会建立本机虚拟环境、安装依赖和跑测试。若组织策略锁定脚本执行，直接逐条运行脚本里的 Python 命令。直接调用虚拟环境解释器可以省去激活步骤。冻结与升级依赖时先在支线测试，启动包固定了直接依赖版本，底层依赖仍由 pip 解析。</p>
+<figure><figcaption>PowerShell</figcaption><pre><code>git init -b main
+git config user.name &quot;Your Name&quot;
+git config user.email &quot;you@example.com&quot;
+git status --short --ignored
+git add .gitignore .dockerignore .env.example README.md Dockerfile compose.yaml requirements.txt requirements-dev.txt foundry scripts tests
+git diff --cached --name-only
+git commit -m &quot;Initialize Agent Foundry&quot;
+git tag v0.1.0</code></pre></figure>
+<p>将身份改成自己的值。提交前检查暂存区，确认没有凭据、私有资料和活动数据库。远端仓库可选用私有仓库。SSD 上的 Git 仍需独立副本，私有远端也只保存经过审查的源码。</p></section>\n<section id="hardware"><h2>04　确认 Lenovo 机型、TGP、散热及内存</h2><figure><figcaption>PowerShell</figcaption><pre><code>.\scripts\inspect.ps1
+Get-CimInstance Win32_OperatingSystem | Select Caption,Version,BuildNumber
+nvidia-smi --query-gpu=name,driver_version,memory.total,power.limit,power.default_limit,power.max_limit --format=csv
+nvidia-smi -q -d POWER,PERFORMANCE,TEMPERATURE</code></pre></figure>
+<p>记录 Win32_ComputerSystem 的 Model、SystemProduct 的 Name/Version 和 Lenovo Vantage 显示的完整产品名。用 MTM 查 Lenovo PSREF 具体 SKU 和支持页，阅读 Hardware Maintenance Manual。先核对 GPU 项标注的 TGP/最大图形功率及其 Dynamic Boost 口径，再记录 NVIDIA 控制面板的系统信息（若显示 Maximum Graphics Power）。NVIDIA 对 RTX 4060 Laptop 列出 8 GB GDDR6 和 35–115 W GPU Subsystem Power，这是产品范围。整机厂商标注可能采用含动态加速的口径。nvidia-smi 的功耗字段可能为 N/A，瞬时瓦数不能推出额定 TGP。<a href="https://psref.lenovo.com/">Lenovo PSREF</a>、<a href="https://support.lenovo.com/ai/en/solutions/ht116756-how-to-check-your-product-or-model-specification">机型手册查询</a>、<a href="https://www.nvidia.com/en-gb/geforce/laptops/compare/">NVIDIA 移动 GPU 对比</a>、<a href="https://docs.nvidia.com/deploy/nvidia-smi/">NVIDIA SMI</a></p>
+<p>显卡驱动优先从 Lenovo 支持页查本机推荐驱动及更新说明。若采用 NVIDIA 通用驱动，核对笔记本型号、系统、GPU 与组织策略。重启再跑 nvidia-smi 验证。通常无需为原生 Ollama 单独装 CUDA Toolkit。BIOS 更新只在有对应机型官方说明和明确必要时执行，先确认交流电和恢复密钥。</p>
+<figure><figcaption>PowerShell</figcaption><pre><code># 第二个终端运行，完成约 10–15 分钟工作负载后按 Ctrl+C。
+$log = Join-Path $usb (&quot;Docs\gpu-&quot; + (Get-Date -Format 'yyyyMMdd-HHmmss') + &quot;.csv&quot;)
+nvidia-smi --query-gpu=timestamp,temperature.gpu,power.draw,clocks.gr,utilization.gpu,memory.used --format=csv -l 2 |
+  Tee-Object -FilePath $log
+# 另一个窗口采集可用的降频相关字段
+nvidia-smi -q -d PERFORMANCE</code></pre></figure>
+<p>测试用原装或额定合规适配器、硬质桌面、畅通风口。记录室温、供电、Lenovo 模式、驱动、模型和上下文。先观察空闲，再在平衡模式跑第 05 节。需要对比时冷却后用相同输入和相同参数测试官方性能模式。CPU Package 温度及 Thermal Throttling 可从 Lenovo 提供的监控或 HWiNFO Sensors 获取（传感器视机型而定）。同时看 Windows 的内存已提交、可用内存、磁盘换页和 Ollama tokens/s。可用固定样本比较最后五次的中位耗时。警告、黑屏、异常气味、持续热限制并伴随速度下降时停止测试，核对风道和官方温度说明。Ollama 负载本身可能达不到额定瓦数。<a href="https://www.hwinfo.com/download/">HWiNFO 官方下载</a></p>
+<div class="table"><table><thead><tr><th>核对结果</th><th>32 GB 操作条件</th></tr></thead><tbody><tr><td>2×8 GB，占满两个可更换插槽</td><td>确认支持后使用 2×16 GB 匹配套条，核对 DDR 代际、SO-DIMM 规格和 JEDEC 速度</td></tr><tr><td>1×16 GB，另一可用插槽为空</td><td>确认容量和匹配参数，优先用兼容 16 GB 模块，验证降速或通道变化</td></tr><tr><td>板载与插槽混合</td><td>按板载容量 + 插槽支持容量推导，核对不对称通道，实际可达容量由型号决定</td></tr><tr><td>全部板载 / 文档无法核实</td><td>维持 16 GB 或向 Lenovo 确认，优先通过关闭 WSL2/Docker 与缩短上下文减压</td></tr></tbody></table></div>
+<p>任务管理器“已使用插槽”和 CIM 只是固件报告。下单前核对 Lenovo PSREF、HMM、Parts Lookup 的插槽、最大容量、速度及兼容件。关机、拔适配器，按本机 HMM 处理内置电池与防静电，疑问交由 Lenovo 服务。升级后首次开机可有内存训练，按手册等待；用 CIM 复核容量与运行频率，运行 mdsched.exe 后再跑相同推理样例并看是否减少换页。建议先跑完 4B 验收再决定采购。<a href="https://support.lenovo.com/us/en/solutions/ht504725">Lenovo 最大内存查询</a></p></section>
+<section id="ollama"><h2>05　原生 Ollama 与 8 GB 显存起步配置</h2><p>在每台需要本地模型的 Windows 主机安装官方 OllamaSetup.exe。安装后退出系统托盘 Ollama，设定下面的用户级变量，再从开始菜单启动。变量仅作用于新启动进程。如果安装器与 SDK 升级，先查官方 Windows、FAQ 和 generate API。<a href="https://docs.ollama.com/windows">Windows 安装</a>、<a href="https://docs.ollama.com/faq">Ollama FAQ</a>、<a href="https://docs.ollama.com/api/generate">Generate API</a></p>
+<figure><figcaption>PowerShell</figcaption><pre><code>$modelDir = Join-Path $usb 'Models\Ollama'
+New-Item -ItemType Directory -Force $modelDir | Out-Null
+$ollamaEnv = @{
+  OLLAMA_MODELS = $modelDir
+  OLLAMA_HOST = '127.0.0.1:11434'
+  OLLAMA_CONTEXT_LENGTH = '4096'
+  OLLAMA_NUM_PARALLEL = '1'
+  OLLAMA_MAX_LOADED_MODELS = '1'
+  OLLAMA_MAX_QUEUE = '2'
+  OLLAMA_NO_CLOUD = '1'
+}
+foreach ($entry in $ollamaEnv.GetEnumerator()) {
+  [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value, 'User')
+  Set-Item -Path (&quot;Env:&quot; + $entry.Key) -Value $entry.Value
+}
+# 已退出托盘应用时，从开始菜单重新启动。或直接在当前窗口前台运行：
+# ollama serve
+ollama --version
+Invoke-RestMethod http://127.0.0.1:11434/api/version
+ollama pull qwen3:4b
+ollama list</code></pre></figure>
+<div class="table"><table><thead><tr><th>选择</th><th>下载文件约数</th><th>使用时机</th></tr></thead><tbody><tr><td>qwen3:4b</td><td>2.5 GB</td><td>起步默认。短中文文本和简单结构化输出</td></tr><tr><td>qwen3:1.7b</td><td>1.4 GB</td><td>CPU 或低显存换机应急，复验输出质量</td></tr><tr><td>qwen3:8b</td><td>5.2 GB</td><td>4B 已稳定再试。GPU/CPU 混合、换页或长延迟便退回 4B</td></tr><tr><td>qwen3:14b</td><td>9.3 GB</td><td>本机基线留给 4B。长文和高要求任务按授权走云端</td></tr></tbody></table></div>
+<p>模型下载大小、运行时权重、上下文缓存和工作区开销是不同指标。4K 是这台机器短文本任务的起点。4K 包含输入、提示和生成预算，优先分段，然后决定是否测试 8K。8 GB GPU 也会被显示、浏览器和其他程序使用。开始用 num_predict=384、temperature=0.2、think=false，keep_alive=2m。当前启动包写死 4096 上下文，调整服务参数时改 foundry/main.py 并重测。记录镜像标签、ollama list 的 ID、量化和实际处理器比例。<a href="https://ollama.com/library/qwen3/tags">Qwen3 标签与大小</a>、<a href="https://docs.ollama.com/context-length">上下文与显存</a>、<a href="https://docs.ollama.com/capabilities/thinking">Thinking 参数</a></p>
+<figure><figcaption>PowerShell</figcaption><pre><code>$payload = @{
+  model='qwen3:4b'
+  prompt='请将这段数据总结成两个要点：本周修复三处错误，完成一次恢复演练。'
+  stream=$false
+  think=$false
+  keep_alive='2m'
+  options=@{num_ctx=4096;num_predict=384;temperature=0.2}
+} | ConvertTo-Json -Depth 4
+$r = Invoke-RestMethod http://127.0.0.1:11434/api/generate -Method Post `
+  -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($payload)) -TimeoutSec 120
+$r | Select-Object response,prompt_eval_count,eval_count,eval_duration,total_duration
+if ($r.eval_duration -gt 0) { $r.eval_count * 1e9 / $r.eval_duration }
+ollama ps
+ollama stop qwen3:4b</code></pre></figure>
+<p>散热测试期间保留模型并重复相同短样本，区分冷启动和热启动。记录模型速度、系统峰值内存与显存、任何温度或频率限制。停服务后才从默认目录迁移旧模型，复制完整 blobs 与 manifests 到新目录，重启检查 ollama list 和一次推理。离线前先下载并断网验证一次，只要标签文件与数据齐全即可尝试复用。若外置盘没接好、模型目录空了或换盘符，停止 Ollama 并更新 OLLAMA_MODELS。</p>
+<p>仅监听 127.0.0.1。换机后原生 Ollama 与原生 FastAPI 可直接对接。VPS 和 Compose 基线关闭本地路由。Docker 容器的 127.0.0.1 指自身；无需为此把 Windows Ollama 暴露给局域网。</p></section>\n<section id="service"><h2>06　启动 FastAPI、跑三条路由并管理凭据</h2><div class="table"><table><thead><tr><th>模式</th><th>应用行为</th><th>适用资料</th></tr></thead><tbody><tr><td>mock</td><td>默认，不访问模型，验证鉴权、接口、配额基础设施</td><td>合成测试数据</td></tr><tr><td>local</td><td>Windows 明确启用后走回环 Ollama，失败返回错误</td><td>允许本机处理的资料；限制 UTF-8 2,400 字节</td></tr><tr><td>cloud</td><td>必须明确选 cloud 并传 allow_cloud=true，且提供 API 密钥</td><td>已核准发送给供应商的资料；限制 UTF-8 8,192 字节</td></tr></tbody></table></div>
+<p>云端用固定的 gpt-5.4-mini-2026-03-17、Responses API、单轮 Agents SDK、700 输出 Token 上限、无执行工具。关闭 SDK tracing，并设置 store=false。供应商仍可按适用政策保留滥用监控记录，核对数据分类、脱敏要求和账号的数据控制。对本机敏感资料，连同 Ollama 的云功能也关闭。不要把密钥、客户未授权数据或真实日志粘到测试请求。<a href="https://openai.github.io/openai-agents-python/quickstart/">Agents SDK 快速开始</a>、<a href="https://openai.github.io/openai-agents-python/ref/model_settings/">SDK ModelSettings</a>、<a href="https://developers.openai.com/api/docs/guides/your-data">OpenAI 数据控制</a></p>
+<p>在密码管理器生成至少 32 字符的随机服务令牌，仅供 /tasks 鉴权。开发和生产各用不同令牌及独立 API 项目与密钥。通过不回显的提示输入，环境变量仅留在该 PowerShell 进程与启动的子进程。受信电脑上的同用户进程和管理员仍可能读取。使用完关闭会话。</p>
+<figure><figcaption>PowerShell</figcaption><pre><code># PowerShell A：先执行第 02 节盘符发现并进入项目根。
+$py = Join-Path $env:LOCALAPPDATA 'AgentFoundry\venv312\Scripts\python.exe'
+$stateDir = Join-Path $env:LOCALAPPDATA 'AgentFoundry\state'
+$env:AF_DB = Join-Path $stateDir 'ledger.sqlite3'
+function Read-SecretValue([string]$Title) {
+  $secured = Read-Host $Title -AsSecureString
+  [System.Net.NetworkCredential]::new('', $secured).Password
+}
+$env:AF_API_TOKEN = Read-SecretValue 'Agent Foundry bearer token'
+# 首次 mock 保持下一行；准备本地推理后改成 1 并重启服务。
+$env:AF_LOCAL_ENABLED = '0'
+# 仅在明确准备测试云端时取消下一行注释。
+# $env:OPENAI_API_KEY = Read-SecretValue 'OpenAI project API key'
+&amp; $py -m uvicorn foundry.main:app --host 127.0.0.1 --port 8000 --no-access-log</code></pre></figure>
+<figure><figcaption>PowerShell</figcaption><pre><code># PowerShell B：填入与服务端相同的 bearer token。
+$secret = Read-Host 'Agent Foundry bearer token' -AsSecureString
+$bearer = [System.Net.NetworkCredential]::new('', $secret).Password
+$api = 'http://127.0.0.1:8000'
+$headers = @{Authorization = &quot;Bearer $bearer&quot;}
+Invoke-RestMethod &quot;$api/health&quot;
+function Invoke-FoundryTask([string]$Mode, [string]$Text, [bool]$AllowCloud=$false) {
+  $id = [guid]::NewGuid().ToString()
+  Write-Host &quot;Request ID: $id&quot;
+  $json = @{request_id=$id;mode=$Mode;text=$Text;allow_cloud=$AllowCloud} | ConvertTo-Json
+  Invoke-RestMethod &quot;$api/tasks&quot; -Method Post -Headers $headers `
+    -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json)) -TimeoutSec 105
+}
+Invoke-FoundryTask 'mock' '用于验收的合成资料'
+# 开启 Ollama 与 AF_LOCAL_ENABLED 后：
+# Invoke-FoundryTask 'local' '请总结：今天发布脚本和手册。'
+# 加载云端项目密钥后，仅使用虚构样例：
+# Invoke-FoundryTask 'cloud' '请把这句缩成十个字：今天完成一次模拟恢复。' $true</code></pre></figure>
+<p>每次请求保留 UUID。已接受 ID 的再次提交返回 409，响应丢失时查看账本和供应商用量，避免用新 ID 盲目重跑。HTTP 429 busy 表示未接收，可适当等待后复用同一个 ID。配额耗尽等到 UTC 重置。502/504 对已受理的供应商请求留下 unknown 状态，超时前供应商仍可能完成并收费。配置开关改动后重启服务。</p>
+<p>凭据从密码管理器重新注入。公开仓库泄露时先撤销与轮换，复核供应商账单、应用日志和 Git 历史。仅删除当前文件会留下历史副本。VPS 使用专用密钥文件，详见第 09 节。<a href="https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety">OpenAI API 密钥安全</a></p></section>\n<section id="tests"><h2>07　测试、配额账本和应用演进</h2><figure><figcaption>PowerShell</figcaption><pre><code>&amp; $py -m pytest -q
+&amp; $py -m pip check
+&amp; $py -m compileall -q foundry
+&amp; $py -c &quot;import os,sqlite3,pathlib; p=pathlib.Path(os.environ['LOCALAPPDATA'])/'AgentFoundry/state/ledger.sqlite3'; c=sqlite3.connect(p.resolve().as_uri()+'?mode=ro',uri=True); print(*c.execute('SELECT at,route,status,input_tokens,output_tokens FROM calls ORDER BY at DESC LIMIT 10'),sep=chr(10))&quot;</code></pre></figure>
+<p>自动化覆盖健康接口、Bearer 鉴权、重复 UUID、云端授权、禁用本地、Ollama 异常不会转云、模拟供应商用量、日配额、数据库快照和 SDK 出站请求参数。第一次请求工作成功后数据库才存在。账本由 SQLite 的原子事务先登记，再调用供应商。失败和未知也占已登记的云次数，UTC 按日与月计。服务限制单进程单并发，VPS 保持一个副本。备份恢复点之后的操作需要从供应商账单或 Git 历史核查。</p>
+<p>建议留 20 条合成中文验收样例，记录目标答案、可接受偏差、路由、模型 ID、延迟和 Token。候选改动需通过本地、云端和换机示例。后续如需后台工作，先加持久化任务表、独立 worker、限额和显式幂等键，再考虑基于需求增加调度。涉及发送、写外部系统或修改文件的工具应先接人工确认，并限定允许的资源范围。</p></section>
+<section id="docker"><h2>08　WSL2 与 Windows Docker 验收</h2><p>在支持的 Windows 11 和 BIOS 虚拟化环境上，以管理员 PowerShell 安装 WSL2。Docker Desktop 当前 Windows WSL 后端文档要求 WSL 至少 2.1.5，优先更新至当前受支持版本。WSL / Docker 虚拟磁盘保留在主机内部盘。安装前检查 Docker Desktop 的使用许可。<a href="https://learn.microsoft.com/en-us/windows/wsl/install">WSL 安装</a>、<a href="https://docs.docker.com/desktop/setup/install/windows-install/">Docker Desktop Windows</a></p>
+<figure><figcaption>PowerShell</figcaption><pre><code>wsl --install -d Ubuntu-24.04
+# 若提示重启，先重启再运行以下命令
+wsl --update
+wsl --version
+wsl -l -v
+# 确认 Ubuntu 状态是 VERSION 2，首次打开后创建 Linux 用户
+winget show -e --id Docker.DockerDesktop
+winget install -e --id Docker.DockerDesktop</code></pre></figure>
+<p>启动 Docker Desktop，选择 WSL 2 based engine。需要在 Ubuntu 内运行 docker 时，再在 Settings → Resources → WSL Integration 开启该发行版。不要同时维护 Ubuntu 内另一套 Docker Engine 与 Desktop 的同名环境。16 GB 的机器优先交替运行本地 Ollama 和 Docker。若需要常开 WSL，编辑并合并现有 %USERPROFILE%\.wslconfig，以下为起点。应用前退出 Docker Desktop 并保存所有 WSL 工作。</p>
+<figure><figcaption>.wslconfig</figcaption><pre><code>[wsl2]
+memory=4GB
+processors=2
+swap=2GB</code></pre></figure>
+<figure><figcaption>PowerShell</figcaption><pre><code>wsl --shutdown
+# 再启动 Docker Desktop
+docker version
+docker compose version
+docker run --rm hello-world
+# 停止占用 8000 的 Windows Uvicorn，或使用另一个端口：
+$env:AF_HOST_PORT = '18000'
+$env:AF_SECRET_DIR = Join-Path $env:LOCALAPPDATA 'AgentFoundry\docker-smoke'
+New-Item -ItemType Directory -Force $env:AF_SECRET_DIR | Out-Null
+# 临时公开测试值仅用于回环 mock；测试完成后清理。
+[IO.File]::WriteAllText((Join-Path $env:AF_SECRET_DIR 'bearer'),'mock-only-bearer-012345678901234567890')
+[IO.File]::WriteAllText((Join-Path $env:AF_SECRET_DIR 'openai'),'')
+docker compose config --quiet
+docker compose up --build -d
+docker compose ps
+Invoke-RestMethod http://127.0.0.1:18000/health
+# 用第 06 节客户端，将 $api 改为 18000，输入上面的临时 bearer，然后跑 mock。
+docker compose down</code></pre></figure>
+<p>先停容器再退出 Docker Desktop。Compose 的 data 使用命名卷，down 默认保留数据；down -v 会删除。Windows 原生活动数据库与 Docker 命名卷独立。Ubuntu 查看 SSD 挂载用 ls /mnt；例如 P: 可出现为 /mnt/p。Linux 高 I/O 开发可在主机 Linux 文件系统建立副本，通过 Git 主动同步。避免多个平台同时写同一 Git 工作树。<a href="https://learn.microsoft.com/en-us/windows/wsl/wsl-config">WSL 高级配置</a></p></section>\n<section id="vps"><h2>09　Ubuntu VPS 部署与回滚</h2><h3>准备主机和连通性</h3>
+<p>选择 Ubuntu 24.04 LTS x86-64。样例为 DigitalOcean Basic 1 vCPU、2 GiB RAM、50 GiB，标准月价 $12。系统先走 mock 再启用云端，正式项目密钥最后放入。创建 VPS 时选择 SSH 公钥和最近的合规区域。在云防火墙仅允许受信来源进 TCP 22，IPv4 和 IPv6 一起检查。应用端口保持回环。Docker 发布端口可能绕过 UFW，外部防护以云防火墙和 Compose 绑定为准。<a href="https://www.digitalocean.com/pricing/droplets">Droplet 价格</a>、<a href="https://docs.docker.com/engine/install/ubuntu/">Docker 防火墙与 Ubuntu</a></p>
+<figure><figcaption>PowerShell</figcaption><pre><code># Windows：确认 OpenSSH 客户端，若缺失在管理员 PowerShell 装可选功能。
+Get-Command ssh,scp,ssh-keygen
+# Add-WindowsCapability -Online -Name OpenSSH.Client~~~~0.0.1.0
+ssh-keygen -t ed25519 -a 64 -f &quot;$env:USERPROFILE\.ssh\agent-foundry&quot;
+Get-Content &quot;$env:USERPROFILE\.ssh\agent-foundry.pub&quot;
+# 将 .pub 导入云控制台；替换示例 IP。对照控制台核对服务器指纹后再接受。
+$server = '203.0.113.10'
+ssh -i &quot;$env:USERPROFILE\.ssh\agent-foundry&quot; &quot;root@$server&quot;</code></pre></figure>
+<figure><figcaption>VPS · Bash</figcaption><pre><code># VPS：首个 root 会话。为部署建立普通 SSH 用户。
+adduser deploy
+usermod -aG sudo deploy
+install -d -m 0700 -o deploy -g deploy /home/deploy/.ssh
+install -m 0600 -o deploy -g deploy /root/.ssh/authorized_keys /home/deploy/.ssh/authorized_keys
+apt-get update
+apt-get upgrade -y</code></pre></figure>
+<p>若云镜像已提供 ubuntu 或其他管理员用户，使用该用户并调整以下 deploy 路径。保持首个会话打开，从另一窗口测试 deploy 登入和 sudo。成功后通过 sudoedit /etc/ssh/sshd_config.d/00-foundry.conf 写入 PasswordAuthentication no、KbdInteractiveAuthentication no、PermitRootLogin no 各一行。执行 sudo sshd -t 及 sudo sshd -T，核对有效设置再 sudo systemctl reload ssh。保留云控制台作为恢复通道。</p>
+<h3>安装 Docker Engine 与 Compose</h3>
+<figure><figcaption>VPS · Bash</figcaption><pre><code>sudo apt-get update
+sudo apt-get install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+sudo tee /etc/apt/sources.list.d/docker.sources &gt;/dev/null &lt;&lt;EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release; echo &quot;${UBUNTU_CODENAME:-$VERSION_CODENAME}&quot;)
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable --now docker
+sudo docker run --rm hello-world
+sudo docker compose version</code></pre></figure>
+<p>上述安装针对新 Ubuntu 主机。若已有 docker.io、旧 compose 或其他运行时，先梳理正在运行的服务，再按官方冲突包说明处理。使用 sudo 调用 Docker；Docker 组成员能够取得相当于 root 的权限。</p>
+<h3>部署经过审查的 Git 版本</h3>
+<figure><figcaption>PowerShell</figcaption><pre><code># Windows 项目目录，已完成第 03 节提交并打 v0.1.0 标签
+$tar = Join-Path $env:TEMP 'foundry-v0.1.0.tar.gz'
+git archive --format=tar.gz --output=$tar v0.1.0
+scp -i &quot;$env:USERPROFILE\.ssh\agent-foundry&quot; $tar &quot;deploy@${server}:/home/deploy/foundry-v0.1.0.tar.gz&quot;
+ssh -i &quot;$env:USERPROFILE\.ssh\agent-foundry&quot; &quot;deploy@$server&quot;</code></pre></figure>
+<figure><figcaption>VPS · Bash</figcaption><pre><code># VPS deploy 用户运行。密钥由服务用户 UID 10001 读取。
+sudo install -d -m 0755 /opt/agent-foundry/releases/v0.1.0
+sudo tar -xzf &quot;$HOME/foundry-v0.1.0.tar.gz&quot; -C /opt/agent-foundry/releases/v0.1.0
+sudo ln -sfn /opt/agent-foundry/releases/v0.1.0 /opt/agent-foundry/current
+sudo install -d -m 0700 /etc/agent-foundry
+sudo install -d -m 0700 /var/backups/agent-foundry
+sudo bash -c 'umask 077; read -rsp &quot;Production bearer (32+ chars): &quot; v; echo; test &quot;${#v}&quot; -ge 32 || exit 1; printf %s &quot;$v&quot; &gt; /etc/agent-foundry/bearer'
+# 仅首次 mock 时创建空的 API 密钥文件。
+sudo test -e /etc/agent-foundry/openai || sudo install -m 0400 /dev/null /etc/agent-foundry/openai
+sudo chown 10001:10001 /etc/agent-foundry/{bearer,openai}
+sudo chmod 0400 /etc/agent-foundry/{bearer,openai}
+cd /opt/agent-foundry/current
+dc() { sudo env AF_SECRET_DIR=/etc/agent-foundry AF_DAILY_CALLS=25 AF_MONTHLY_CALLS=750 docker compose -p foundry &quot;$@&quot;; }
+dc config --quiet
+dc up --build -d
+dc ps
+curl -fsS http://127.0.0.1:8000/health
+dc logs --tail=50 app
+sudo ss -lntp</code></pre></figure>
+<figure><figcaption>PowerShell</figcaption><pre><code># Windows：在单独的终端保持 SSH 隧道开启。
+ssh -i &quot;$env:USERPROFILE\.ssh\agent-foundry&quot; -N -o ExitOnForwardFailure=yes `
+  -L 127.0.0.1:18000:127.0.0.1:8000 &quot;deploy@$server&quot;
+# 另一窗口使用第 06 节客户端，令 $api='http://127.0.0.1:18000'。
+# 输入生产 bearer，先跑 mock。</code></pre></figure>
+<p>OpenAI 平台先完成 10 节预算和限制配置。生产密钥从密码管理器用无回显方式输入。启用或轮换密钥后强制重建容器，让文件挂载指向新文件。更新后完成一个合成 cloud 请求及用量核对。</p>
+<figure><figcaption>VPS · Bash</figcaption><pre><code>sudo bash -c 'umask 077; read -rsp &quot;Production OpenAI API key: &quot; v; echo; test -n &quot;$v&quot; || exit 1; p=$(mktemp /etc/agent-foundry/.key.XXXXXX); printf %s &quot;$v&quot; &gt; &quot;$p&quot;; chown 10001:10001 &quot;$p&quot;; chmod 0400 &quot;$p&quot;; mv -f &quot;$p&quot; /etc/agent-foundry/openai'
+dc up -d --force-recreate
+dc ps
+dc exec -T app sh -c 'test -r /run/secrets/bearer &amp;&amp; test -r /run/secrets/openai'
+systemctl is-enabled docker
+df -h
+free -h</code></pre></figure>
+<p>重启测试先停发新任务。正常重启后检查 docker.service、容器状态、隧道和 mock。健康接口只确认服务进程，Docker healthcheck 标成 unhealthy 时需排查，容器健康状态本身不会触发 restart policy。每周查看空间、日志、费用和备份；有可用运维监测系统时接入外部 SSH/私有探测。</p>
+<p>每次发布先做生产快照。上传新版本至独立 releases 目录，切换 current 后保持同一 Compose 项目名 foundry。原型使用向后兼容的账本结构，未来变更先测试数据库迁移与回滚。旧代码仍兼容数据库时可切回目录然后重建。已有重大数据库迁移时先决定如何保存新写入，再执行快照恢复。</p>
+<figure><figcaption>VPS · Bash</figcaption><pre><code># 示例：回退代码后在同一个 VPS 会话重新部署；已有 dc 函数。
+sudo ln -sfn /opt/agent-foundry/releases/v0.1.0 /opt/agent-foundry/current
+cd /opt/agent-foundry/current
+dc up --build -d --force-recreate
+dc ps
+curl -fsS http://127.0.0.1:8000/health</code></pre></figure></section>
+<section id="cost"><h2>10　把月支出控制在 $50 以内</h2><p>价格核实日期为 2026 年 12 月 5 日，币种 USD。以发布时的官方标准费率为基准。开通前核对所在地区、税费、余额、流量和供应商最新报价。</p>
+<div class="table"><table><thead><tr><th>项目</th><th>月度配置</th><th>管理方法</th></tr></thead><tbody><tr><td>DigitalOcean Basic</td><td>$12.00</td><td>2 GiB / 1 vCPU / 50 GiB。停机的实例通常仍占资源，停用时检查计费项目</td></tr><tr><td>每周基础云备份</td><td>$2.40</td><td>实例价 × 20%，账户控制台确认所选计划</td></tr><tr><td>OpenAI 开发项目</td><td>$5.00</td><td>开发专用密钥，设硬限额和通知（如账号提供）</td></tr><tr><td>OpenAI 生产项目</td><td>$15.00</td><td>生产专用密钥，启用硬执行和告警（如账号提供）</td></tr><tr><td>余量</td><td>$15.60</td><td>留给税费、备份存储、超额或经批准的用量。SSD、内存为一次性采购</td></tr></tbody></table></div>
+<p>gpt-5.4-mini 标准输入 $0.75、缓存输入 $0.075、输出 $4.50，每项按 100 万 Token。按 1,500 个输入和 400 个输出 Token、不计缓存优惠，单次约 $0.002925，1,000 次约 $2.93。按 8,000 输入、700 输出估算，单次约 $0.00915，750 次约 $6.86。文本字节限制和 Token 计费口径有差异，示例包含输入与输出计价，真实收费以账单为准。当前版本没有付费工具。<a href="https://developers.openai.com/api/docs/models/gpt-5.4-mini">OpenAI 模型费率</a>、<a href="https://docs.digitalocean.com/products/backups/details/pricing/">云备份费率</a></p>
+<p>使用 OpenAI API 平台分别创建开发和生产项目。在 Limits → Spend 设置 $5 / $15，并在权限和项目支持时打开 Enforce a hard limit，按需设置 50%、80%、90% 告警。项目限制了允许的模型时保留指定快照对应模型。若支持 Key 级硬限制，也可给单独密钥设置，换密钥后重新配置。供应商的硬限制有生效延迟，应用限额、账户约束与预留资金共同控制风险。仅有通知的账号保持低调用配额、每日核对账单，超预警就关闭云路径。<a href="https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform">OpenAI 项目与支出控制</a></p>
+<p>启动包默认每个账本日 25、月 750 次，最大日 50、月 1,000。开发首次可设 AF_DAILY_CALLS=3 和 AF_MONTHLY_CALLS=50。Windows 与 VPS 的计数互相独立，应用配额按 UTC。多实例、清库、重新部署不同项目名或其他客户端使用同一密钥都会改变合计。7 天核对一次长文任务 Token 与账单。如接近预算，先将生产配额设为 0 并部署，排查后再调整。</p></section>\n<section id="backup"><h2>11　备份、恢复和换机演习</h2><h3>Windows 一致性快照</h3>
+<p>每次换机或升级前保存当前 SQLite 一致性快照。尽量先停止新请求并等待当次请求完成，再关闭服务。备份工具使用 SQLite backup API 生成单文件并执行 integrity_check。空库应先跑一次 mock。外置 SSD 本身可能遗失，另保留加密的离机副本。</p>
+<figure><figcaption>PowerShell</figcaption><pre><code># Windows：在项目根目录执行，$py、$usb 来自前面步骤。
+$env:AF_DB = Join-Path $env:LOCALAPPDATA 'AgentFoundry\state\ledger.sqlite3'
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$snap = Join-Path $usb &quot;Backups\ledger-dev-$stamp.sqlite3&quot;
+&amp; $py -m foundry.backup &quot;$snap&quot;
+if ($LASTEXITCODE -ne 0) { throw 'Snapshot failed; do not use this file' }
+Get-FileHash -Algorithm SHA256 -LiteralPath $snap
+git status --short
+git bundle create (Join-Path $usb &quot;Backups\code-$stamp.bundle&quot;) --all
+# Git bundle 保存提交和引用。先保存工作树中的有意改动，再备份。</code></pre></figure>
+<h3>VPS 每日账本快照</h3>
+<p>生产先通过隧道跑一次 mock，创建账本。以下脚本在 VPS 生成一份原子发布的文件和 SHA-256 清单，前 7 天每日保留，随后按运维策略调整。至少每周将一份加密快照转移到不同故障域。整机快照用于恢复主机，应用备份用于独立恢复账本。</p>
+<figure><figcaption>VPS · Bash</figcaption><pre><code>sudo tee /usr/local/sbin/foundry-backup &gt;/dev/null &lt;&lt;'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd /opt/agent-foundry/current
+export AF_SECRET_DIR=/etc/agent-foundry
+dir=/var/backups/agent-foundry
+out=&quot;$dir/ledger-prod-$(date -u +%Y%m%dT%H%M%SZ).sqlite3&quot;
+tmp=$(mktemp &quot;$dir/.incoming.XXXXXX&quot;)
+trap 'rm -f &quot;$tmp&quot;' EXIT
+docker compose -p foundry exec -T app python -m foundry.backup - &gt; &quot;$tmp&quot;
+test -s &quot;$tmp&quot;
+mv -- &quot;$tmp&quot; &quot;$out&quot;
+(cd &quot;$dir&quot;; sha256sum &quot;$(basename &quot;$out&quot;)&quot; &gt; &quot;$(basename &quot;$out&quot;).sha256&quot;)
+EOF
+sudo chmod 0750 /usr/local/sbin/foundry-backup
+sudo /usr/local/sbin/foundry-backup
+sudo ls -lh /var/backups/agent-foundry
+# 定时运行。确认 cron 服务启用，维护期间可临时禁用计划。
+sudo systemctl enable --now cron
+echo '25 3 * * * root /usr/local/sbin/foundry-backup' | sudo tee /etc/cron.d/agent-foundry-backup
+# 核对系统时区与计划
+timedatectl
+# 每周列出候选旧文件，确认离机备份后再按文件名移除。
+sudo find /var/backups/agent-foundry -maxdepth 1 -type f -mtime +7 -print</code></pre></figure>
+<h3>换机顺序及盘符变化</h3>
+<p>① 老机器提交本次源码并登记 Git SHA、模型 ID、Python 版本、数据库 SHA-256。备份后安全弹出。② 新机器用官方源重装 Git/Python/Ollama/NVIDIA。按需装 Docker/WSL2。用卷标找到根目录，更新 OLLAMA_MODELS 并重启。③ 运行 bootstrap；如已有虚拟环境，确认仍是该机的 3.12。④ 重新注入密钥，先在临时路径检查快照，目标活动库有数据时先备份。⑤ 按顺序跑 mock 与 local。必要时在授权后执行一次 cloud。⑥ 将换机时间、盘符、检查和故障恢复时间记到 Docs。无 NVIDIA 的电脑可用 mock 或已授权云端，CPU 本地试较小模型。</p>
+<figure><figcaption>PowerShell</figcaption><pre><code># Windows：指定真实快照文件，先验证。服务保持停止。
+$restoreFrom = Join-Path $usb 'Backups\ledger-dev-REPLACE.sqlite3'
+$restoreTest = Join-Path $env:LOCALAPPDATA ('foundry-restore-' + [guid]::NewGuid() + '.sqlite3')
+Copy-Item -LiteralPath $restoreFrom -Destination $restoreTest
+Get-FileHash -Algorithm SHA256 -LiteralPath $restoreTest
+&amp; $py -c &quot;import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); assert c.execute('PRAGMA integrity_check').fetchall()==[('ok',)]; print(c.execute('SELECT COUNT(*) FROM calls').fetchone())&quot; &quot;$restoreTest&quot;
+# 在隔离库先启动 Uvicorn 和 mock。确认恢复后才在维护窗口迁移到正式路径。
+$env:AF_DB = $restoreTest</code></pre></figure>
+<p>生产恢复演习可先用新 Compose 项目和新端口，在无生产密钥的环境验证。正式替换前停应用，保存正在使用的数据库，计算并核对恢复 SHA-256。以下将验证后的 SQLite 复制到临时文件，再原子替换生产数据库，要求当前应用单副本，默认 SQLite 回滚日志模式，且无遗留 sidecar。中途报错先诊断，保留原备份。</p>
+<figure><figcaption>VPS · Bash</figcaption><pre><code># VPS：先在前述 dc 环境里把快照路径改成实际值。
+SNAP=/var/backups/agent-foundry/ledger-prod-REPLACE.sqlite3
+sudo bash -c 'cd &quot;$(dirname &quot;$1&quot;)&quot;; sha256sum -c &quot;$(basename &quot;$1&quot;).sha256&quot;' _ &quot;$SNAP&quot;
+dc stop app
+sudo cat &quot;$SNAP&quot; | dc run --rm --no-deps -T --entrypoint python app -c '
+import os, shutil, sqlite3, sys, tempfile
+from pathlib import Path
+path = Path(&quot;/state/ledger.sqlite3&quot;)
+for suffix in (&quot;-wal&quot;, &quot;-shm&quot;, &quot;-journal&quot;):
+    if Path(str(path)+suffix).exists():
+        raise SystemExit(&quot;Database sidecar present; investigate before restoring&quot;)
+with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+    shutil.copyfileobj(sys.stdin.buffer, tmp)
+with sqlite3.connect(tmp.name) as db:
+    if db.execute(&quot;PRAGMA integrity_check&quot;).fetchall() != [(&quot;ok&quot;,)]:
+        raise SystemExit(&quot;Integrity check failed&quot;)
+    db.execute(&quot;SELECT id, status FROM calls LIMIT 1&quot;).fetchone()
+if path.exists():
+    import time
+    shutil.copy2(path, path.with_name(f&quot;before-restore-{time.time_ns()}.sqlite3&quot;))
+os.replace(tmp.name, path)
+'
+# 上一步成功后执行
+dc up -d
+curl -fsS http://127.0.0.1:8000/health</code></pre></figure>
+<p>RPO 初始目标 24 小时（最近一次成功备份），RTO 初始目标 2 小时（含重装和密钥恢复）。按月用实测结果修订。还原旧账本会少记之后的请求，重新开放云路由前先与用量对账。WSL 导出仅作可选机器恢复材料，导入需新主机安装 WSL。导出文件可能含本机凭据，应加密而且排除在日常代码包之外。</p>
+<figure><figcaption>PowerShell</figcaption><pre><code># 可选，先停止 WSL 工作负载。发行版名以 wsl -l -v 为准。
+wsl --shutdown
+wsl --export Ubuntu-24.04 (Join-Path $usb 'Backups\ubuntu-24.04.tar')
+# 新电脑导入到内部盘，另取发行版名
+$wslPath = Join-Path $env:LOCALAPPDATA 'AgentFoundry\WSL-restore'
+wsl --import Foundry-Ubuntu $wslPath (Join-Path $usb 'Backups\ubuntu-24.04.tar') --version 2</code></pre></figure></section>\n<section id="plan"><h2>12　30 天落地计划</h2><div class="table"><table><thead><tr><th>日</th><th>当天可交付的验收证据</th></tr></thead><tbody><tr><td>01</td><td>准备 SSD、卷标、预留容量和第二备份位置，保存备份恢复密钥。</td></tr><tr><td>02</td><td>安装 Windows 更新、Git、Python、VS Code，保存各自版本。</td></tr><tr><td>03</td><td>解压并跑 bootstrap，初次提交和打版本标签，完成 mock。</td></tr><tr><td>04</td><td>记录 MTM 及 PSREF 链接，核对 NVIDIA 驱动和供电。</td></tr><tr><td>05</td><td>核对 TGP、Dynamic Boost 和 RAM 插槽信息，记录缺失字段。</td></tr><tr><td>06</td><td>在 SSD 建 Ollama 模型目录，下载 4B 并验证回环。</td></tr><tr><td>07</td><td>测本地冷启动、热启动、温度、显存和速度，保存基线。</td></tr><tr><td>08</td><td>创建 20 条合成中文样例，制定通过标准。</td></tr><tr><td>09</td><td>用同样样本比较 4B 的上下文及输出上限，选定参数。</td></tr><tr><td>10</td><td>建立独立开发 API 项目，设预算、在密码管理器建凭据。</td></tr><tr><td>11</td><td>显式授权一次云端测试，核对 SDK 用量和控制台账单。</td></tr><tr><td>12</td><td>测试断网、错误 bearer、重复 UUID、错误模型与本地故障。</td></tr><tr><td>13</td><td>生成本地数据库快照，检查哈希并恢复至新路径。</td></tr><tr><td>14</td><td>在另一受信 Windows 机器验证换盘符和 Git 工作状态。</td></tr><tr><td>15</td><td>按需启用 WSL2 和 Docker Desktop，控制峰值内存。</td></tr><tr><td>16</td><td>在 Docker 跑 mock，检查卷、日志、回环和容器重启。</td></tr><tr><td>17</td><td>依据模型实测和 HMM 决定是否升级 32 GB，记录原因。</td></tr><tr><td>18</td><td>确认 VPS 地区、费用、Ubuntu 镜像和 SSH 办法，再开通。</td></tr><tr><td>19</td><td>配置 SSH 管理用户与云防火墙，验证备用访问路径。</td></tr><tr><td>20</td><td>安装 Docker Engine，发布经过审查的标签。</td></tr><tr><td>21</td><td>通过 SSH 隧道跑生产 mock，记录部署与版本。</td></tr><tr><td>22</td><td>配置生产项目预算和凭据，做一次虚构数据云端验收。</td></tr><tr><td>23</td><td>启用每日快照和离机副本，验证保留策略。</td></tr><tr><td>24</td><td>测试 VPS 重启与健康检查，确认日志不会持续膨胀。</td></tr><tr><td>25</td><td>隔离恢复演习，检查数据库哈希和行数，记录 RPO/RTO。</td></tr><tr><td>26</td><td>模拟供应商预算耗尽与请求超时，核查无后台自动重试。</td></tr><tr><td>27</td><td>跑固定样本，记录质量/延迟，确认 local、cloud 的使用边界。</td></tr><tr><td>28</td><td>演练切回上一发布标签，核对数据库兼容性。</td></tr><tr><td>29</td><td>对账实际费用、盘点备份与凭据，修订运维手册。</td></tr><tr><td>30</td><td>签收测试、部署、预算、恢复和迁移记录，列下个版本的真实需求。</td></tr></tbody></table></div></section>
+<section id="troubleshoot"><h2>13　故障排查与交付检查</h2><div class="table"><table><thead><tr><th>症状</th><th>处理与复验</th></tr></thead><tbody><tr><td>找不到 SSD 或项目</td><td>Get-Volume 查卷标、盘符及加密状态，直连并重跑卷标定位。先停应用再诊断读写错误。</td></tr><tr><td>py -3.12 失败</td><td>py -0p，重开终端，修复启动器或用实际解释器路径执行 -m venv。</td></tr><tr><td>脚本受限</td><td>Get-ExecutionPolicy -List，核对组织策略。阅读后仅解除单个脚本下载标记。</td></tr><tr><td>nvidia-smi 缺失 / N/A</td><td>设备管理器和 Lenovo SKU 对应驱动。PSREF、控制面板和实际监测补全信息。</td></tr><tr><td>Ollama 端口或模型错误</td><td>Get-NetTCPConnection -LocalPort 11434。退出 Ollama 后核对盘符及 blobs / manifests，重启后 ollama list。</td></tr><tr><td>显存不足 / 换页</td><td>ollama ps、nvidia-smi、任务管理器。关闭 WSL2/Docker，退回 4B 或 1.7B。</td></tr><tr><td>401 / 403 / 422</td><td>核对 bearer、云同意、请求 UUID 和 UTF-8 字节上限。</td></tr><tr><td>409 / 429</td><td>409 查原 ID，busy 等待后复用 ID；UTC 配额耗尽后等重置。</td></tr><tr><td>502 / 503 / 504</td><td>检查本地服务或密钥权限及供应商账单。不确定是否已经计费时保留原 UUID。</td></tr><tr><td>WSL2 未启动</td><td>wsl --version、wsl -l -v，确认系统更新及任务管理器的虚拟化状态。</td></tr><tr><td>Compose 无法访问</td><td>dc ps、ss -lntp、日志及 SSH 隧道，排除 8000/18000 占用。</td></tr><tr><td>VPS OOM 或重启异常</td><td>free -h、df -h、docker stats、journalctl -u docker、systemctl is-enabled docker。</td></tr><tr><td>SQLite locked / 权限问题</td><td>检查其他写入进程、UID 10001 和卷权限。单副本运行，确保快照可恢复。</td></tr></tbody></table></div>
+<h3>留档模板</h3>
+<figure><figcaption>复制到 Docs 中保存</figcaption><pre><code>实施日期 / 系统与软件版本：
+Lenovo MTM / PSREF 与 HMM 链接：
+额定功耗及口径 / 实测功耗、温度与频率：
+RAM 模块、插槽、最大支持配置：
+SSD 标签、文件系统、新旧盘符 / 余量：
+Git 标签及 SHA / 模型标签及 ID / 云端快照：
+本地 tokens/s 及显存峰值 / 云端真实用量：
+最近快照 SHA-256 / 恢复日期、行数、用时：
+VPS 地区、成本 / 当月 API 用量：
+未完成事项及复验日期：</code></pre></figure>
+<p>交付通过条件：完成离线 mock、本地推理、明确授权的云端推理和第二台 Windows 的换盘符测试。VPS 重启后可通过隧道访问，账本备份在独立位置通过恢复演习，账单告警有效。代码和 ZIP 中只有安全占位值。</p></section><footer>本地打开即可阅读，联网可查文中官方资料。浏览器打印功能可另存为 PDF。　<a href="#top">回到页首</a></footer></main></body></html>

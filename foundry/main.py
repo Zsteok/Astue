@@ -8,7 +8,7 @@ from uuid import UUID
 import httpx
 from agents import Agent, ModelSettings, OpenAIResponsesModel, RunConfig, Runner
 from fastapi import FastAPI, Header, HTTPException
-from openai import AsyncOpenAI
+from openai import APITimeoutError, AsyncOpenAI
 from openai.types.shared import Reasoning
 from pydantic import BaseModel, Field
 
@@ -109,7 +109,7 @@ async def tasks(task: Task, authorization: str = Header(default="")):
                     answer, input_tokens, output_tokens = await cloud(task.text, key)
                 else:
                     answer, input_tokens, output_tokens = "离线检查通过", None, None
-        except TimeoutError:
+        except (TimeoutError, APITimeoutError, httpx.TimeoutException):
             ledger.finish(path, request_id, "unknown")
             raise HTTPException(504, "Provider timed out; check usage before any retry") from None
         except Exception:

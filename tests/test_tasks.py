@@ -1,12 +1,16 @@
+import json
+from contextlib import closing
+from datetime import datetime, timezone
 from uuid import uuid4
 
 import httpx
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
+from openai import AsyncOpenAI
 
-from foundry import main
+from foundry import ledger, main
 from foundry.ledger import backup, connection
-from contextlib import closing
 
 TOKEN = "test-" + "0" * 32
 HEADERS = {"Authorization": "Bearer " + TOKEN}
@@ -21,6 +25,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY_FILE", raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", "test-value")
     monkeypatch.setenv("AF_DAILY_CALLS", "1")
+    monkeypatch.setenv("AF_MONTHLY_CALLS", "750")
     with TestClient(main.app) as client:
         yield client
 
@@ -76,11 +81,41 @@ def test_cloud_daily_quota_and_backup(client, monkeypatch, tmp_path):
         assert db.execute("SELECT output_tokens FROM calls").fetchall() == [(20,)]
 
 
-def test_sdk_responses_request_limits_and_storage(client, monkeypatch):
-    import json
+def test_cloud_monthly_quota_counts_previous_days(client, monkeypatch, tmp_path):
+    class FixedClock:
+        @staticmethod
+        def now(tz):
+            return datetime(2026, 1, 2, tzinfo=timezone.utc).astimezone(tz)
 
-    import httpx2
-    from openai import AsyncOpenAI
+    async def unexpected(text, key):
+        pytest.fail("Provider must not be called after the monthly quota is exhausted")
+
+    monkeypatch.setattr(ledger, "datetime", FixedClock)
+    monkeypatch.setattr(main, "cloud", unexpected)
+    monkeypatch.setenv("AF_MONTHLY_CALLS", "1")
+    path = tmp_path / "ledger.sqlite3"
+    with closing(connection(path)) as db, db:
+        db.execute(ledger.SCHEMA)
+        db.execute(
+            "INSERT INTO calls (id, at, route, status) VALUES (?, ?, 'cloud', 'unknown')",
+            (str(uuid4()), "2026-01-01T00:00:00+00:00"),
+        )
+    rejected = client.post("/tasks", json=task("cloud", allow_cloud=True), headers=HEADERS)
+    assert rejected.status_code == 429
+    assert rejected.json()["detail"] == "UTC cloud call quota exhausted"
+    assert client.post("/tasks", json=task(), headers=HEADERS).status_code == 200
+
+
+def use_sdk_transport(monkeypatch, transport):
+    def sdk(**kwargs):
+        return AsyncOpenAI(**kwargs, http_client=httpx2.AsyncClient(
+            transport=httpx2.MockTransport(transport)
+        ))
+
+    monkeypatch.setattr(main, "AsyncOpenAI", sdk)
+
+
+def test_sdk_responses_request_limits_and_storage(client, monkeypatch):
 
     captured = []
 
@@ -88,12 +123,7 @@ def test_sdk_responses_request_limits_and_storage(client, monkeypatch):
         captured.append((request.url.path, json.loads(request.content)))
         return httpx2.Response(400, json={"error": {"message": "mock-only"}})
 
-    def sdk(**kwargs):
-        return AsyncOpenAI(**kwargs, http_client=httpx2.AsyncClient(
-            transport=httpx2.MockTransport(transport)
-        ))
-
-    monkeypatch.setattr(main, "AsyncOpenAI", sdk)
+    use_sdk_transport(monkeypatch, transport)
     result = client.post("/tasks", json=task("cloud", allow_cloud=True), headers=HEADERS)
     assert result.status_code == 502
     assert len(captured) == 1
@@ -103,3 +133,41 @@ def test_sdk_responses_request_limits_and_storage(client, monkeypatch):
     assert payload["store"] is False
     assert payload["max_output_tokens"] == 700
     assert not payload.get("tools")
+
+
+@pytest.mark.parametrize(("failure", "status"), [("insufficient_quota", 502), ("timeout", 504)])
+def test_sdk_quota_and_timeout_do_not_retry(client, monkeypatch, tmp_path, failure, status):
+    requests = []
+
+    def transport(request):
+        requests.append(request.url.path)
+        if failure == "timeout":
+            raise httpx2.ReadTimeout("simulated provider timeout", request=request)
+        return httpx2.Response(429, json={"error": {"message": "simulation", "code": failure}})
+
+    use_sdk_transport(monkeypatch, transport)
+    original = task("cloud", allow_cloud=True)
+    assert client.post("/tasks", json=original, headers=HEADERS).status_code == status
+    assert client.post("/tasks", json=original, headers=HEADERS).status_code == 409
+    fresh = task("cloud", allow_cloud=True)
+    assert client.post("/tasks", json=fresh, headers=HEADERS).status_code == 429
+    assert requests == ["/v1/responses"]
+    with closing(connection(tmp_path / "ledger.sqlite3")) as db:
+        assert db.execute("SELECT id, status, input_tokens, output_tokens FROM calls").fetchall() == [
+            (original["request_id"], "unknown", None, None)
+        ]
+
+
+def test_local_transport_timeout_reports_unknown(client, monkeypatch, tmp_path):
+    monkeypatch.setenv("AF_LOCAL_ENABLED", "1")
+
+    async def timeout(text):
+        raise httpx.ReadTimeout("simulated local timeout")
+
+    monkeypatch.setattr(main, "local", timeout)
+    original = task("local")
+    assert client.post("/tasks", json=original, headers=HEADERS).status_code == 504
+    with closing(connection(tmp_path / "ledger.sqlite3")) as db:
+        assert db.execute("SELECT id, route, status FROM calls").fetchall() == [
+            (original["request_id"], "local", "unknown")
+        ]

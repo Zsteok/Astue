@@ -17,7 +17,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Verify localhost mock and container replacement
+      - name: Verify mock, container replacement, and backup restore
         shell: bash
         env:
           AF_HOST_PORT: '18000'
@@ -45,6 +45,7 @@ jobs:
           docker compose up --build --wait --wait-timeout 90
           test "$(docker compose port app 8000)" = "127.0.0.1:$AF_HOST_PORT"
           python3 - <<'PY'
+          from hashlib import sha256
           import json
           import os
           from pathlib import Path
@@ -89,4 +90,52 @@ jobs:
               with response:
                   assert json.load(response)["detail"] == "Request ID already accepted"
           print("Localhost health and mock succeeded; the named volume retained the ledger after container replacement.")
+
+          snapshot = subprocess.check_output(["docker", "compose", "exec", "-T", "app", "python", "-m", "foundry.backup", "-"])
+          checksum = sha256(snapshot).hexdigest()
+          restore_project = ["docker", "compose", "-p", "astue-restore"]
+          restore_env = {**os.environ, "AF_HOST_PORT": "18001"}
+          restore_script = """
+          from contextlib import closing
+          from hashlib import sha256
+          from pathlib import Path
+          import sqlite3
+          import sys
+
+          data = sys.stdin.buffer.read()
+          assert sha256(data).hexdigest() == sys.argv[1], "Snapshot SHA-256 mismatch"
+          path = Path('/state/ledger.sqlite3')
+          with path.open('xb') as file:
+              file.write(data)
+          with closing(sqlite3.connect(path)) as db:
+              assert db.execute('PRAGMA integrity_check').fetchall() == [('ok',)]
+              assert db.execute('SELECT id, route, status FROM calls').fetchall() == [(sys.argv[2], 'mock', 'ok')]
+          """
+
+          try:
+              subprocess.run(restore_project + ["build", "app"], env=restore_env, check=True)
+              subprocess.run(restore_project + ["run", "--rm", "--no-deps", "-T", "--entrypoint", "python", "app",
+                             "-c", restore_script, checksum, request_id], input=snapshot, env=restore_env, check=True)
+              subprocess.run(restore_project + ["up", "--no-build", "--wait", "--wait-timeout", "90"], env=restore_env, check=True)
+              restore_endpoint = "http://127.0.0.1:18001"
+              with client.open(restore_endpoint + "/health", timeout=5) as response:
+                  assert response.status == 200 and json.load(response) == {"status": "ok"}
+              replay = Request(restore_endpoint + "/tasks", task.data, task.headers)
+              try:
+                  with client.open(replay, timeout=10):
+                      raise AssertionError("The restored service accepted an existing request ID")
+              except HTTPError as response:
+                  with response:
+                      assert response.code == 409 and json.load(response)["detail"] == "Request ID already accepted"
+              payload = json.loads(body)
+              payload["request_id"] = str(uuid4())
+              fresh = Request(restore_endpoint + "/tasks", json.dumps(payload).encode(), task.headers)
+              with client.open(fresh, timeout=10) as response:
+                  assert response.status == 200 and json.load(response)["request_id"] == payload["request_id"]
+              print(f"Independent restore succeeded (SHA-256 {checksum}): retained the old request and accepted a fresh mock.")
+          except Exception:
+              subprocess.run(restore_project + ["logs", "--no-color"], env=restore_env, check=False)
+              raise
+          finally:
+              subprocess.run(restore_project + ["down", "--volumes"], env=restore_env, check=False)
           PY

@@ -1,0 +1,129 @@
+name: Private SSH tunnel smoke test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ssh-tunnel-smoke.yml'
+      - 'compose.yaml'
+      - 'Dockerfile'
+      - 'requirements.txt'
+      - 'foundry/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tunnel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run a mock request through an isolated SSH tunnel
+        shell: bash
+        env:
+          AF_HOST_PORT: '8000'
+          AF_DAILY_CALLS: '0'
+          AF_MONTHLY_CALLS: '0'
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d "$RUNNER_TEMP/astue-ssh.XXXXXX")
+          export AF_SECRET_DIR="$work/secrets"
+          export COMPOSE_PROJECT_NAME=astue-tunnel
+          install -d -m 755 "$AF_SECRET_DIR"
+          openssl rand -hex 32 > "$AF_SECRET_DIR/bearer"
+          : > "$AF_SECRET_DIR/openai"
+          chmod 444 "$AF_SECRET_DIR/bearer" "$AF_SECRET_DIR/openai"
+          install -d -m 700 "$work/server"
+          ssh-keygen -q -t ed25519 -N '' -f "$work/client"
+          ssh-keygen -q -t ed25519 -N '' -f "$work/server/host"
+          cp "$work/client.pub" "$work/server/authorized_keys"
+          printf '[127.0.0.1]:22222 %s\n' "$(cat "$work/server/host.pub")" > "$work/known_hosts"
+          cat > "$work/server/sshd_config" <<'SSHD'
+          ListenAddress 127.0.0.1
+          Port 22222
+          HostKey /fixture/host
+          AuthorizedKeysFile .ssh/authorized_keys
+          AllowUsers foundry-test
+          AuthenticationMethods publickey
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          PermitRootLogin no
+          UsePAM yes
+          AllowTcpForwarding local
+          PermitOpen 127.0.0.1:8000
+          MaxSessions 0
+          SSHD
+
+          destination=foundry-test@127.0.0.1
+          cleanup() {
+            local status=$?
+            if [[ -S "$work/control" ]]; then ssh -S "$work/control" -O exit -p 22222 "$destination" || true; fi
+            if [[ "$status" != 0 ]]; then
+              docker logs astue-sshd-test || true
+              docker compose logs --no-color || true
+            fi
+            docker rm -f astue-sshd-test || true
+            docker compose down --volumes || true
+          }
+          trap cleanup EXIT
+
+          docker compose up --build --wait --wait-timeout 90
+          test "$(docker compose port app 8000)" = '127.0.0.1:8000'
+          docker build --tag astue-sshd-fixture - <<'DOCKERFILE'
+          FROM ubuntu:24.04
+          RUN apt-get update && apt-get install -y --no-install-recommends openssh-server \
+              && rm -rf /var/lib/apt/lists/* \
+              && useradd --create-home --shell /bin/false foundry-test \
+              && install -d -m 755 /run/sshd
+          DOCKERFILE
+          docker run --detach --name astue-sshd-test --network host \
+            --mount "type=bind,source=$work/server,target=/fixture,readonly" astue-sshd-fixture sh -ec '
+            install -d -o foundry-test -g foundry-test -m 700 /home/foundry-test/.ssh
+            install -o foundry-test -g foundry-test -m 600 /fixture/authorized_keys /home/foundry-test/.ssh/authorized_keys
+            /usr/sbin/sshd -t -f /fixture/sshd_config
+            exec /usr/sbin/sshd -D -e -f /fixture/sshd_config
+          '
+
+          for attempt in {1..15}; do
+            if ssh -p 22222 -i "$work/client" -S "$work/control" -M -fNT \
+              -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=2 \
+              -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$work/known_hosts" \
+              -o ExitOnForwardFailure=yes -L 127.0.0.1:18000:127.0.0.1:8000 "$destination"; then
+              break
+            fi
+            sleep 1
+          done
+          ssh -S "$work/control" -O check -p 22222 "$destination"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from urllib.request import ProxyHandler, Request, build_opener
+          from uuid import uuid4
+
+          client = build_opener(ProxyHandler({}))
+          endpoint = 'http://127.0.0.1:18000'
+          token = (Path(os.environ['AF_SECRET_DIR']) / 'bearer').read_text().strip()
+          with client.open(endpoint + '/health', timeout=5) as response:
+              assert response.status == 200 and json.load(response) == {'status': 'ok'}
+          payload = {'request_id': str(uuid4()), 'mode': 'mock', 'text': 'Synthetic SSH tunnel check'}
+          request = Request(endpoint + '/tasks', json.dumps(payload).encode(),
+                            {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token})
+          with client.open(request, timeout=5) as response:
+              result = json.load(response)
+              assert response.status == 200 and result['route'] == 'mock'
+              assert result['request_id'] == payload['request_id'] and result['answer'] == '离线检查通过'
+          print('SSH tunnel health and mock returned HTTP 200.')
+          PY
+          ssh -S "$work/control" -O exit -p 22222 "$destination"
+          if curl --noproxy '*' --silent --fail --max-time 3 -o /dev/null http://127.0.0.1:18000/health; then
+            echo 'The tunnel listener was still reachable after shutdown' >&2
+            exit 1
+          fi
+          curl --noproxy '*' --silent --fail --max-time 3 -o /dev/null http://127.0.0.1:8000/health
+          echo 'The tunnel port closed and the localhost service remained healthy.'

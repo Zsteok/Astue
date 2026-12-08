@@ -245,7 +245,7 @@ export class Session {
           { step: "交给你确认", status: "inProgress" },
         ];
         this.record({ id: randomUUID(), type: "agentMessage" },
-          "示例改动已经就绪。可从左侧打开 Git Diff 和产物，再回来处理这张确认卡。");
+          "### 示例改动已就绪\n- **审查改动**，对照工作区中的 Git Diff。\n- **打开产物**，查看验收记录或预览角色图片。\n\n看完后，可以在下方处理确认卡片。");
       }
       setTimeout(() => {
         if (text === "/error") { this.fail(new Error("离线演示：执行端任务中断")); return; }

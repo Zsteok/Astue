@@ -4,9 +4,9 @@ const connection = byId("connection");
 const prompt = byId("prompt");
 
 const profiles = [
-  ["neon", "霓光", /qwen|gemma/i], ["hydrogen", "氢羽", /gemini/i],
-  ["carbon", "碳星", /llama|mistral|deepseek/i], ["amber", "琥珀", /claude/i],
-  ["gravity", "引力", /gpt/i],
+  ["neon", "霓光", /qwen|gemma/i, "星罗盘", "蓝色双髻 · 轻快"], ["hydrogen", "氢羽", /gemini/i, "携云", "薄荷短发 · 安静"],
+  ["carbon", "碳星", /llama|mistral|deepseek/i, "矿晶", "石墨短发 · 沉稳"], ["amber", "琥珀", /claude/i, "提灯", "铜橘卷发 · 温暖"],
+  ["gravity", "引力", /gpt/i, "环月", "银紫齐发 · 机灵"],
 ];
 const views = {
   overview: ["概览", "我的工作区"], chat: ["对话", "任务接续"], files: ["文件", "工作区文件"], diff: ["Git Diff", "改动审查"],
@@ -27,6 +27,9 @@ let viewGeneration = 0;
 let pollGeneration = 0;
 let previewUrl = "";
 let profileSignature = "";
+let activeRole = "neon";
+let artifactCount;
+try { const saved = localStorage.getItem("astue-role"); if (profiles.some((role) => role[0] === saved)) activeRole = saved; } catch {}
 
 function node(tag, text = "", className = "") {
   const child = document.createElement(tag);
@@ -34,13 +37,12 @@ function node(tag, text = "", className = "") {
   if (className) child.className = className;
   return child;
 }
-function icon(name, external = false) {
+function icon(name) {
   const wrapper = document.createElementNS(svg, "svg");
   wrapper.setAttribute("class", "icon");
   wrapper.setAttribute("aria-hidden", "true");
-  if (external) wrapper.setAttribute("viewBox", "0 0 64 64");
   const use = document.createElementNS(svg, "use");
-  use.setAttribute("href", external ? "/portraits.svg#" + name : "#i-" + name);
+  use.setAttribute("href", "#i-" + name);
   wrapper.append(use);
   return wrapper;
 }
@@ -88,9 +90,7 @@ function effect() {
   const previous = control.value;
   control.replaceChildren(new Option("默认", ""), ...(model?.effort ?? []).map((name) => new Option(name, name)));
   if ([...control.options].some((option) => option.value === previous)) control.value = previous;
-  for (const item of byId("profiles").children) {
-    item.setAttribute("aria-pressed", Boolean(model && item.dataset.model === model.id));
-  }
+  if (byId("role-dialog").open) renderRoleSheet();
 }
 function modelPanel(models) {
   const signature = JSON.stringify(models);
@@ -100,15 +100,7 @@ function modelPanel(models) {
   const old = control.value;
   control.replaceChildren(new Option("后端默认", ""), ...models.map((m) => new Option(m.label, m.id)));
   if (models.some((m) => m.id === old)) control.value = old;
-  byId("profiles").replaceChildren(...profiles.map(([id, label, pattern]) => {
-    const match = models.find((m) => pattern.test(m.id));
-    const item = button(label, "", () => { control.value = match.id; effect(); }, "profile");
-    item.prepend(icon(id, true));
-    item.dataset.model = match?.id ?? "";
-    item.disabled = !match;
-    item.title = match?.label ?? label + "当前不可用";
-    return item;
-  }));
+  refreshRoster();
   effect();
 }
 function meter(label, value, percentage, detail) {
@@ -171,7 +163,16 @@ function messageNode(message) {
   const glyph = node("span", "", "message-glyph");
   glyph.append(icon(role[1]));
   const body = node("div", "", "message-body");
-  body.append(node("b", role[0]), node("pre", message.text, message.type === "commandExecution" ? "mono" : ""));
+  const header = node("div", "", "message-meta");
+  header.append(node("b", role[0]));
+  if (message.type === "agentMessage") {
+    glyph.replaceChildren(portrait(activeRole));
+    glyph.classList.add("message-portrait");
+    header.append(button("复制", "", () => copyText(row.dataset.text), "quiet-button"));
+    if ("speechSynthesis" in window) header.append(button("朗读", "", () => speak(row.dataset.text), "quiet-button"));
+  }
+  body.append(header, messageContent(message));
+  row.dataset.text = message.text;
   row.append(glyph, body);
   return row;
 }
@@ -182,8 +183,10 @@ function syncMessages(messages) {
   for (let index = 0; index < messages.length; index++) {
     const message = messages[index];
     const row = current.get(message.id) ?? messageNode(message);
-    const text = row.querySelector("pre");
-    if (text.textContent !== message.text) text.textContent = message.text;
+    if (row.dataset.text !== message.text) {
+      row.querySelector(".message-content").replaceWith(messageContent(message));
+      row.dataset.text = message.text;
+    }
     if (container.children[index] !== row) container.insertBefore(row, container.children[index] ?? null);
     keep.add(row);
   }
@@ -259,6 +262,8 @@ function acceptState(next) {
   if (JSON.stringify(old?.cards) !== JSON.stringify(next.cards)) byId("cards").replaceChildren(...next.cards.map(cardNode));
   if (nearBottom) scrolling.scrollTop = scrolling.scrollHeight;
   modelPanel(next.models);
+  updateSessionTools();
+  if (online && next.status === "completed" && old?.status !== next.status) void fetchArtifactCount();
   quota(next);
 }
 async function perform(path, data) {
@@ -275,6 +280,7 @@ async function poll() {
     if (!online) {
       online = true;
       syncOverview();
+      void fetchArtifactCount();
       setConnection(backends[state.mode] ?? state.mode, state.status === "failed" ? "failed" : "online");
       notice(state.error);
       const result = await api("files").catch(() => ({ files: [] }));
@@ -294,6 +300,8 @@ byId("connect").onsubmit = async (event) => {
   const input = byId("token");
   const generation = ++pollGeneration;
   token = input.value.trim();
+  artifactCount = undefined;
+  updateSessionTools();
   revision = ""; online = false;
   try {
     const next = await api("state");
@@ -301,6 +309,7 @@ byId("connect").onsubmit = async (event) => {
     acceptState(next);
     online = true;
     syncOverview();
+    void fetchArtifactCount();
     notice(next.error ?? "");
     input.value = "";
     byId("connection-dialog").close();
@@ -319,6 +328,11 @@ byId("welcome-connect").onclick = connectDialog;
 byId("devices").onclick = () => byId("device-dialog").showModal();
 document.querySelectorAll(".close-dialog").forEach((control) => { control.onclick = () => control.closest("dialog").close(); });
 byId("models").onchange = effect;
+byId("effort").onchange = () => { if (byId("role-dialog").open) renderRoleSheet(); };
+byId("session-artifacts").onclick = () => chooseView("artifacts");
+byId("export-conversation").onclick = exportConversation;
+byId("role-trigger").onclick = openRoles;
+byId("model-sheet").onclick = openRoles;
 byId("refresh").onclick = () => token ? perform("refresh", {}) : connectDialog();
 function syncOverview() {
   const connected = Boolean(state && online);
@@ -428,7 +442,20 @@ byId("send").onsubmit = async (event) => {
 prompt.onkeydown = (event) => {
   if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.isComposing) {
     event.preventDefault(); byId("send").requestSubmit();
-  } else if (event.key === "Escape") byId("suggestions").replaceChildren();
+  } else if (!event.isComposing) {
+    const panel = byId("suggestions");
+    const options = [...panel.children];
+    const index = options.findIndex((option) => option.dataset.picked === "true");
+    if (options.length && ["ArrowUp", "ArrowDown", "Enter"].includes(event.key)) {
+      event.preventDefault();
+      if (event.key === "Enter") options[Math.max(0, index)].click();
+      else {
+        const next = (Math.max(0, index) + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+        options.forEach((option, position) => { option.dataset.picked = position === next; });
+        options[next].scrollIntoView({ block: "nearest" });
+      }
+    } else if (event.key === "Escape") panel.replaceChildren();
+  }
 };
 for (const [control, value] of [["slash", "/"], ["mention", "@"]]) {
   byId(control).onclick = () => {
@@ -436,38 +463,56 @@ for (const [control, value] of [["slash", "/"], ["mention", "@"]]) {
     prompt.focus(); suggest();
   };
 }
+function suggestionRow(title, description, label, action) {
+  const option = button("", "", action, "suggestion-row");
+  const copy = node("span", "", "suggestion-copy");
+  copy.append(node("strong", title));
+  if (description) copy.append(node("small", description));
+  option.append(copy, node("span", label, "suggestion-kind"));
+  return option;
+}
 function suggest() {
   const word = prompt.value.match(/(?:^|\s)([/@][^\s]*)$/)?.[1] ?? "";
   const target = byId("suggestions");
   target.replaceChildren();
+  if (!word) return;
+  const completion = byId("skill-selection");
+  const add = (title, subtitle, kind, action) => target.append(suggestionRow(title, subtitle, kind, action));
   if (word.startsWith("@")) {
     const query = word.slice(1).toLowerCase();
-    for (const file of cachedFiles.filter((name) => name.toLowerCase().includes(query)).slice(0, 8)) {
-      target.append(button(file, "folder", () => {
-        prompt.value = prompt.value.slice(0, -word.length) + "@" + file + " ";
-        target.replaceChildren(); prompt.focus();
-      }));
-    }
-  } else if (word.startsWith("/") && state) {
-    const query = word.slice(1).toLowerCase();
-    const builtins = state.mode === "mock" ? [{ name: "tour" }, { name: "card" }, { name: "error" }] : [{ name: "compact" }];
-    for (const entry of [...builtins, ...state.skills, ...state.plugins].filter(
-      (e) => e.name?.toLowerCase().includes(query)).slice(0, 10)) {
-      const option = button("/" + entry.name, "", () => {
-        skill = entry.path ?? "";
-        prompt.value = entry.path ? prompt.value.slice(0, -word.length) : "/" + entry.name;
-        byId("skill-selection").textContent = skill ? "Skill · " + entry.name : "";
+    for (const path of cachedFiles.filter((name) => name.toLowerCase().includes(query)).slice(0, 8)) {
+      const slash = path.lastIndexOf("/");
+      add(path.slice(slash + 1), slash < 0 ? "工作区根目录" : path.slice(0, slash), "文件", () => {
+        prompt.value = prompt.value.slice(0, -word.length) + "@" + path + " ";
         target.replaceChildren(); prompt.focus();
       });
-      if (entry.id && !entry.path) option.disabled = true;
-      target.append(option);
+    }
+  } else if (state) {
+    const query = word.slice(1).toLowerCase();
+    const builtins = state.mode === "mock" ? [
+      { name: "tour", description: "查看步骤、额度示例和确认卡片。" },
+      { name: "card", description: "打开一张演示确认卡。" },
+      { name: "error", description: "查看执行中断时的反馈。" },
+    ] : [{ name: "compact", description: "压缩当前 Codex 会话的上下文。" }];
+    for (const entry of [...builtins, ...state.skills, ...state.plugins].filter(
+      (item) => item.name?.toLowerCase().includes(query)).slice(0, 10)) {
+      add("/" + entry.name, entry.description ?? (entry.id ? "从当前后端同步" : ""),
+        entry.path ? "技能" : entry.id ? "插件" : "内置", () => {
+          if (entry.id && !entry.path) { report("已发现插件，由当前后端提供调用入口"); return; }
+          skill = entry.path ?? "";
+          prompt.value = entry.path ? prompt.value.slice(0, -word.length) : "/" + entry.name;
+          completion.textContent = skill ? "Skill · " + entry.name : "";
+          target.replaceChildren(); prompt.focus();
+        });
     }
   }
+  target.firstElementChild?.setAttribute("data-picked", "true");
 }
 prompt.oninput = suggest;
 
 modelPanel([]);
 quota(null);
+updateSessionTools();
 async function monitor() {
   await poll();
   setTimeout(monitor, 1050);
@@ -512,6 +557,7 @@ async function chooseView(name) {
     else if (name === "schedule") renderSchedule(data);
     else {
       if (name === "files") cachedFiles = data.files;
+      if (name === "artifacts") { artifactCount = data.files.length; updateSessionTools(); }
       renderFiles(name, data.files);
     }
   } catch (error) {
@@ -538,18 +584,39 @@ function renderFiles(name, paths) {
   search.setAttribute("aria-label", "按文件名搜索");
   search.placeholder = "按文件名搜索";
   tools.append(search, button("刷新", "refresh", () => chooseView(name)));
-  const results = node("ul", "", "list");
+  const results = node("div", "", "grouped-files");
   const list = () => {
     const query = search.value.trim().toLowerCase();
-    const entries = paths.filter((file) => file.toLowerCase().includes(query)).slice(0, 300);
-    results.replaceChildren(...entries.map((file) => {
+    const groups = new Map();
+    for (const path of paths.filter((file) => file.toLowerCase().includes(query)).slice(0, 300)) {
+      const file = path.split("/").pop();
+      const ext = file.includes(".") ? file.split(".").pop().toLowerCase() : "";
+      const group = name === "files" ? "工作区文件" : /^(png|jpe?g|gif|webp)$/.test(ext) ? "图片" :
+        /^(wav|mp3|mp4|webm|ogg)$/.test(ext) ? "音视频" :
+        /^(pdf|docx?|xlsx?|pptx?|wps|apk)$/.test(ext) ? "文档与安装包" : "代码与文本";
+      if (!groups.has(group)) groups.set(group, []);
       const row = node("li");
-      const hit = button(file, name === "files" ? "folder" : "stack", () => openFile(name, file), "file-row");
-      hit.append(icon("chevron"));
+      const hit = button("", "", () => openFile(name, path), "file-row");
+      hit.setAttribute("aria-label", path);
+      const badge = node("span", "", "file-badge");
+      badge.append(icon(name === "files" ? "folder" : "stack"));
+      const copy = node("span", "", "file-copy");
+      copy.append(node("strong", file), node("small", path.includes("/") ? path.slice(0, -file.length - 1) : group));
+      hit.append(badge, copy, node("span", ext ? ext.toUpperCase() : "文件", "file-kind"),
+        icon("chevron"));
       row.append(hit);
-      return row;
+      groups.get(group).push(row);
+    }
+    results.replaceChildren(...[...groups].map(([title, rows]) => {
+      const section = node("section", "", "file-group");
+      const header = node("div", "", "file-group-heading");
+      header.append(node("h3", title), node("span", String(rows.length)));
+      const entries = node("ul", "", "list");
+      entries.append(...rows);
+      section.append(header, entries);
+      return section;
     }));
-    if (!entries.length) results.append(node("li", "没有匹配的文件。", "weather-empty"));
+    if (!groups.size) results.append(empty("没有匹配的文件。"));
   };
   search.oninput = list;
   list();
@@ -569,7 +636,7 @@ async function openFile(name, file) {
     if (name === "files") {
       const data = await api(endpoint);
       if (turn !== viewGeneration) return;
-      box.append(node("pre", data.text, "mono"));
+      box.append(file.toLowerCase().endsWith(".md") ? markdown(data.text) : node("pre", data.text, "mono"));
     } else {
       const response = await request(endpoint);
       const extension = file.split(".").pop().toLowerCase();
@@ -639,4 +706,200 @@ function renderSchedule(schedule) {
     return row;
   });
   showPanel([form, ...(items.length ? items : [empty("还没有定时任务。")])]);
+}
+
+function portrait(id, decorative = true) {
+  const image = node("img");
+  image.src = "/role-" + id + ".webp";
+  image.alt = decorative ? "" : profiles.find((role) => role[0] === id)?.[1] ?? "";
+  image.decoding = "async";
+  image.draggable = false;
+  return image;
+}
+function matchingModel(role) {
+  return state?.models.find((model) => role[2].test(model.id));
+}
+function selectRole(id) {
+  activeRole = id;
+  try { localStorage.setItem("astue-role", id); } catch {}
+  refreshRoster();
+}
+function refreshRoster() {
+  const role = profiles.find((item) => item[0] === activeRole) ?? profiles[0];
+  const trigger = byId("role-trigger");
+  trigger.replaceChildren(portrait(role[0]), node("span", role[1]));
+  const illustration = byId("overview-portrait");
+  const image = "/role-" + role[0] + ".webp";
+  if (illustration.getAttribute("src") !== image) illustration.src = image;
+  function roster(target) {
+    target.replaceChildren(...profiles.map(([id, name]) => {
+      const chosen = id === activeRole;
+      const control = button("", "", () => selectRole(id), "cast-member");
+      control.setAttribute("aria-label", name);
+      control.setAttribute("aria-pressed", String(chosen));
+      const animated = node("span", "", "cast-frame");
+      animated.append(portrait(id));
+      control.append(animated, node("strong", name));
+      return control;
+    }));
+  }
+  roster(byId("profiles"));
+  roster(byId("overview-roster"));
+  if (byId("role-dialog").open) renderRoleSheet();
+  for (const glyph of document.querySelectorAll(".message-portrait")) {
+    const image = glyph.querySelector("img");
+    if (image) image.src = "/role-" + role[0] + ".webp";
+  }
+}
+function renderRoleSheet() {
+  const role = profiles.find((item) => item[0] === activeRole) ?? profiles[0];
+  const match = matchingModel(role);
+  const selectedModel = byId("models").value;
+  const chosen = match && selectedModel === match.id;
+  const detail = byId("role-detail");
+  detail.dataset.role = role[0];
+  const copy = node("div", "", "role-copy");
+  copy.append(node("p", role[3], "context-label"), node("h3", role[1]), node("p", role[4], "role-bio"));
+  if (match) {
+    copy.append(node("p", match.label, "role-availability"));
+    if (!chosen) copy.append(button("使用这个模型", "", () => {
+      byId("models").value = match.id;
+      effect();
+    }, "button primary"));
+    else copy.append(node("p", "已应用到当前会话", "context-label"));
+  } else copy.append(node("p", "当前后端暂无匹配模型，可使用角色外观。", "role-availability"));
+  const art = node("div", "", "role-art");
+  art.append(portrait(role[0]));
+  detail.replaceChildren(copy, art);
+  const roster = byId("sheet-roster");
+  if (roster.dataset.role !== activeRole || roster.children.length === 0) {
+    roster.dataset.role = activeRole;
+    roster.replaceChildren(...profiles.map(([id, name]) => {
+      const option = button("", "", () => selectRole(id), "cast-member");
+      option.setAttribute("aria-label", name);
+      option.setAttribute("aria-pressed", String(id === activeRole));
+      const frame = node("span", "", "cast-frame");
+      frame.append(portrait(id));
+      option.append(frame, node("strong", name));
+      return option;
+    }));
+  }
+  const efforts = byId("sheet-efforts");
+  efforts.replaceChildren(node("h3", "推理强度"));
+  const options = byId("effort");
+  if (options.options.length < 2) {
+    efforts.append(node("p", "档位由当前后端模型提供。", "muted"));
+    return;
+  }
+  const row = node("div", "", "effort-track");
+  for (const entry of options.options) {
+    const label = ({ minimal: "极简", low: "轻量", medium: "均衡", high: "深入", xhigh: "最高" })[entry.value] ?? entry.text;
+    const control = button(label, "", () => {
+      options.value = entry.value; renderRoleSheet();
+    }, "quiet-button");
+    control.setAttribute("aria-pressed", String(entry.value === options.value));
+    row.append(control);
+  }
+  efforts.append(row);
+}
+function openRoles() {
+  byId("role-dialog").showModal();
+  renderRoleSheet();
+}
+
+function updateSessionTools() {
+  const count = state?.messages?.filter((message) => ["userMessage","agentMessage"].includes(message.type)).length ?? 0;
+  byId("turn-count").textContent = count ? "对话 · " + count : "对话";
+  byId("session-artifacts").textContent = artifactCount === undefined ? "产物" : "产物 · " + artifactCount;
+  byId("export-conversation").disabled = count === 0;
+}
+async function fetchArtifactCount() {
+  const currentToken = token;
+  try {
+    const response = await api("artifacts");
+    if (token !== currentToken || !Array.isArray(response?.files)) return;
+    artifactCount = response.files.length;
+    updateSessionTools();
+  } catch { /* The artifact tab can retry independently. */ }
+}
+function exportConversation() {
+  const messages = state?.messages?.filter((item) => ["userMessage", "agentMessage"].includes(item.type)) ?? [];
+  if (!messages.length) return;
+  const body = ["# Astue 会话", ...messages.map((item) =>
+    "## " + (item.type === "userMessage" ? "你" : "助手") + "\n\n" + item.text)].join("\n\n");
+  const url = URL.createObjectURL(new Blob([body], { type: "text/markdown;charset=utf-8" }));
+  const anchor = node("a");
+  anchor.href = url;
+  anchor.download = "Astue-session.md";
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    report("已复制消息");
+  } catch { report("可长按或选取文本后复制"); }
+}
+function speak(text) {
+  try {
+    speechSynthesis.cancel();
+    const message = new SpeechSynthesisUtterance(text);
+    message.lang = "zh-CN";
+    speechSynthesis.speak(message);
+  } catch { report("当前浏览器无法朗读"); }
+}
+let reportTimer;
+function report(message) {
+  let status = byId("action-feedback");
+  if (!status) {
+    status = node("div", "", "action-feedback");
+    status.id = "action-feedback";
+    status.setAttribute("role", "status");
+    document.body.append(status);
+  }
+  status.textContent = message;
+  status.hidden = false;
+  clearTimeout(reportTimer);
+  reportTimer = setTimeout(() => { status.hidden = true; }, 2200);
+}
+function messageContent(message) {
+  if (message.type !== "agentMessage") {
+    return node("pre", message.text, "message-content" + (message.type === "commandExecution" ? " mono" : ""));
+  }
+  return markdown(message.text);
+}
+function inlineMarkup(target, line) {
+  const pattern = /\x60([^\x60]+)\x60|\*\*([^*]+)\*\*/g;
+  let end = 0;
+  for (const hit of line.matchAll(pattern)) {
+    target.append(document.createTextNode(line.slice(end, hit.index)));
+    target.append(node(hit[1] ? "code" : "strong", hit[1] ?? hit[2]));
+    end = hit.index + hit[0].length;
+  }
+  target.append(document.createTextNode(line.slice(end)));
+}
+function markdown(text) {
+  const article = node("div", "", "message-content prose");
+  let list, fence;
+  for (const line of text.split("\n")) {
+    if (/^\x60{3}/.test(line)) {
+      if (fence) fence = null;
+      else { list = null; fence = node("pre", "", "mono"); article.append(fence); }
+    } else if (fence) fence.append(document.createTextNode(line + "\n"));
+    else {
+      const bullet = /^(?:\s*[-*]|\s*\d+\.)\s+(.+)$/.exec(line);
+      if (bullet) {
+        if (!list) { list = node(/^\s*\d/.test(line) ? "ol" : "ul"); article.append(list); }
+        const item = node("li"); inlineMarkup(item, bullet[1]); list.append(item);
+      } else {
+        list = null;
+        if (!line.trim()) continue;
+        const heading = /^#{1,6}\s+(.+)$/.exec(line);
+        const item = node(heading ? "h4" : "p");
+        inlineMarkup(item, heading?.[1] ?? line);
+        article.append(item);
+      }
+    }
+  }
+  return article;
 }

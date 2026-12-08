@@ -1,17 +1,20 @@
 # Astue 接续工作台
 
-![Astue v0.5 网页工作台](docs/astue-workbench.webp)
+![Astue v0.6 网页工作台](docs/astue-workbench.webp)
 
 Astue 是免费开源的电脑至手机接续工具。Windows 上的 Astue 工作台和 Android 客户端连接同一个桥接进程，接收同一会话的结构化消息、步骤、确认卡片和错误。Android 使用系统原生控件渲染。
 
 **零账单起步**：离线 mock、Windows Ollama、本地 Git 阅读都无需 VPS、Docker、OpenAI API 密钥或额外服务账号。4G/5G 可通过已有私有网络连接。Codex 模式沿用电脑上合法配置的 Codex 登录或供应商用量，可能有账号额度和费用。
 
-## v0.5 界面
+## v0.6 界面
 
 网页端有独立的对话、文件、改动、产物和定时任务视图，支持浅色、深色和窄屏停靠栏。Android 以原生控件提供同一套品牌、底部导航、错误状态和模型面板。玻璃层用于导航和控制区，正文和确认卡保留清晰对比。材质原则参考 [Apple Materials](https://developer.apple.com/design/human-interface-guidelines/materials)。
 
 可点击 Astue 标志打开工作台概览。外观支持跟随系统、浅色、深色，以及通透和柔雾两种材质。窄屏可以收起运行面板，键盘打开时隐藏底部导航。Android 保留原生按钮与文本，不依赖 WebView。概览插画为 Astue 原创。
 
+霓光、氢羽、碳星、琥珀、引力有各自的原创 Q 版全身图、轮廓、主色和饰物。点击头像会打开角色面板。角色外观独立于后端模型，只有实际检测到匹配模型时才出现应用按钮，推理档位同样由后端提供。
+
+会话上方可打开产物和导出 Markdown。输入 `/` 或 `@` 可查看带说明的命令、技能、插件和工作区文件。网页提供消息复制及系统朗读，Android 提供复制与原生保存，产物会按图片、音视频、文档与安装包和代码文本分组。
 ## 电脑起步
 
 安装 Node.js 22+ 与 Git。在 Windows PowerShell 中进入仓库，运行：

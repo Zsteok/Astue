@@ -16,8 +16,9 @@ const publicAssets = {
   "/material.css": ["material.css", "text/css; charset=utf-8"],
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/astue.svg": ["astue.svg", "image/svg+xml"],
-  "/portraits.svg": ["portraits.svg", "image/svg+xml"],
-  "/astue-navigator.webp": ["astue-navigator.webp", "image/webp"],
+  "/details.css": ["details.css", "text/css; charset=utf-8"],
+  ...Object.fromEntries(["neon", "hydrogen", "carbon", "amber", "gravity"].map((id) =>
+    ["/role-" + id + ".webp", ["role-" + id + ".webp", "image/webp"]])),
 };
 
 function json(response, status, data) {

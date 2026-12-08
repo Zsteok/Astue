@@ -44,11 +44,15 @@
 .cast-member[aria-pressed=true]{background:var(--cast-soft);border-color:var(--cast-ink);color:var(--cast-ink);box-shadow:inset 0 1px 0 #fff}
 .cast-frame{display:block;position:relative;width:min(100%,66px);aspect-ratio:1;overflow:hidden;border-radius:11px;background:radial-gradient(ellipse at 50% 70%,var(--cast-soft),transparent 75%)}
 .cast-frame img{width:100%;height:100%;object-fit:contain;display:block}
-.cast-member strong{font-size:12px;font-weight:650}
+.cast-member strong{font-size:12px;font-weight:650;white-space:nowrap}
 #profiles{gap:3px;margin-bottom:5px}
 #profiles .cast-member{padding:4px 1px;border-radius:9px;gap:2px}
 #profiles .cast-frame{width:100%;max-width:41px}
-#profiles .cast-member strong{font-size:10px}
+#profiles .cast-member strong{font-size:9px;letter-spacing:-.02em}
+@media (min-width:851px) and (max-width:1050px){
+  #profiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #profiles .cast-member strong{font-size:11px;letter-spacing:normal}
+}
 #model-sheet{width:100%;margin:3px 0}
 .overview-atmosphere img{height:105%;width:94%;right:3%;filter:drop-shadow(0 7px 9px var(--optical-shadow))}
 .role-dialog{width:min(532px,calc(100vw - 28px));max-height:calc(100dvh - 22px);overflow:auto}

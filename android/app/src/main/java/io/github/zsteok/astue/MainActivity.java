@@ -908,9 +908,10 @@ public final class MainActivity extends Activity {
     private void fillRoster(LinearLayout roster, java.util.function.IntConsumer select, int size) {
         for (int i = 0; i < Cast.NAMES.length; i++) {
             final int index = i;
-            Button profile = button(roster, Cast.NAMES[i], () -> select.accept(index));
+            Button profile = button(roster, Cast.AI_NAMES[i], () -> select.accept(index));
             profile.setTextSize(11);
-            profile.setContentDescription(Cast.NAMES[i] + (i == activeRole ? "，已选" : ""));
+            profile.setPadding(dp(2), dp(4), dp(2), dp(4));
+            profile.setContentDescription(Cast.AI_NAMES[i] + (i == activeRole ? "，已选" : ""));
             android.graphics.drawable.Drawable art = getDrawable(Cast.ART[i]);
             if (art != null) {
                 art.setBounds(0, 0, dp(size), dp(size));

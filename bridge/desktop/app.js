@@ -4,9 +4,11 @@ const connection = byId("connection");
 const prompt = byId("prompt");
 
 const profiles = [
-  ["neon", "霓光", "星罗盘", "晴蓝 · 星星与风"], ["hydrogen", "氢羽", "携云", "薄荷 · 云朵与晨露"],
-  ["carbon", "碳星", "矿晶", "开心果绿 · 口袋里的宝石"], ["amber", "琥珀", "提灯", "杏桃 · 暖灯与毛线"],
-  ["gravity", "引力", "环月", "浅芋紫 · 月亮与星尘"],
+  ["neon", "霓光", "星罗盘", "晴蓝 · 星星与风", "Qwen"],
+  ["hydrogen", "氢羽", "携云", "薄荷 · 云朵与晨露", "Gemini"],
+  ["carbon", "碳星", "矿晶", "开心果绿 · 口袋里的宝石", "Llama"],
+  ["amber", "琥珀", "提灯", "杏桃 · 暖灯与毛线", "Claude"],
+  ["gravity", "引力", "环月", "浅芋紫 · 月亮与星尘", "ChatGPT"],
 ];
 const views = {
   overview: ["概览", "我的工作区"], chat: ["对话", "任务接续"], files: ["文件", "工作区文件"], diff: ["Git Diff", "改动审查"],
@@ -737,14 +739,14 @@ function selectRole(id) {
   }
   refreshRoster();
 }
-function castButton(id, name) {
+function castButton([id, name, , , aiName]) {
   const control = button("", "", () => selectRole(id), "cast-member");
   control.dataset.role = id;
-  control.setAttribute("aria-label", name);
+  control.title = name;
   control.setAttribute("aria-pressed", String(id === activeRole));
   const frame = node("span", "", "cast-frame");
   frame.append(portrait(id));
-  control.append(frame, node("strong", name));
+  control.append(frame, node("strong", aiName));
   return control;
 }
 function refreshRoster() {
@@ -757,7 +759,7 @@ function refreshRoster() {
   const image = "/role-" + role[0] + ".webp";
   if (illustration.getAttribute("src") !== image) illustration.src = image;
   function roster(target) {
-    if (!target.children.length) target.replaceChildren(...profiles.map(([id, name]) => castButton(id, name)));
+    if (!target.children.length) target.replaceChildren(...profiles.map(castButton));
     for (const control of target.children) control.setAttribute("aria-pressed", String(control.dataset.role === activeRole));
   }
   roster(byId("profiles"));
@@ -789,7 +791,7 @@ function renderRoleSheet() {
   art.append(portrait(role[0]));
   detail.replaceChildren(copy, art);
   const roster = byId("sheet-roster");
-  if (!roster.children.length) roster.replaceChildren(...profiles.map(([id, name]) => castButton(id, name)));
+  if (!roster.children.length) roster.replaceChildren(...profiles.map(castButton));
   for (const control of roster.children) control.setAttribute("aria-pressed", String(control.dataset.role === activeRole));
   const efforts = byId("sheet-efforts");
   efforts.replaceChildren(node("h3", "推理强度"));

@@ -3,6 +3,7 @@ package io.github.zsteok.astue;
 final class Cast {
     private Cast() {}
     static final String[] NAMES = {"霓光", "氢羽", "碳星", "琥珀", "引力"};
+    static final String[] AI_NAMES = {"Qwen", "Gemini", "Llama", "Claude", "ChatGPT"};
     static final String[] PROPS = {"星罗盘", "携云", "矿晶", "提灯", "环月"};
     static final String[] BIOS = {"晴蓝 · 星星与风", "薄荷 · 云朵与晨露", "开心果绿 · 口袋里的宝石", "杏桃 · 暖灯与毛线", "浅芋紫 · 月亮与星尘"};
     static final String[] IDS = {"neon", "hydrogen", "carbon", "amber", "gravity"};

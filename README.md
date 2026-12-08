@@ -7,6 +7,8 @@
 3. 按手册第 06 节设置 `AF_DB` 与随机 `AF_API_TOKEN`，启动原生 FastAPI。
 4. 从另一终端先发 mock 请求，再按需启用 Windows Ollama 或显式授权 OpenAI API。
 
+首次建环境时，脚本会先通过 Windows Python 启动器查找 3.12，再查找已由 uv 安装的 3.12。也可以用 `-PythonExecutable` 传入 Python 3.12 的绝对路径。
+
 服务使用 POST /tasks，提交 request_id（UUID）、text、mode（mock/local/cloud）和 allow_cloud。重复已受理 ID 返回 409。SQLite 只记录运行元信息，任务结果由响应返回。
 
 - AF_LOCAL_ENABLED=1 启用 Windows 原生 Ollama。AF_LOCAL_MODEL 默认 qwen3:4b。

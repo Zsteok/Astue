@@ -69,6 +69,7 @@ $py = Join-Path $env:LOCALAPPDATA 'AgentFoundry\venv312\Scripts\python.exe'
 &amp; $py -m pip check
 code .</code></pre></figure>
 <p>VS Code 通过 Ctrl+Shift+P → Python: Select Interpreter → Enter interpreter path 选择上面的 $py 路径。脚本会建立本机虚拟环境、安装依赖和跑测试。若组织策略锁定脚本执行，直接逐条运行脚本里的 Python 命令。直接调用虚拟环境解释器可以省去激活步骤。冻结与升级依赖时先在支线测试，启动包固定了直接依赖版本，底层依赖仍由 pip 解析。</p>
+<p>首次建环境时，若 Windows Python 启动器找不到 3.12，脚本会尝试用 uv 查找已安装的解释器。也可以运行 <code>.\scripts\bootstrap.ps1 -PythonExecutable 'C:\path\to\python.exe'</code>，传入实际的 Python 3.12 路径。</p>
 <figure><figcaption>PowerShell</figcaption><pre><code>git init -b main
 git config user.name &quot;Your Name&quot;
 git config user.email &quot;you@example.com&quot;

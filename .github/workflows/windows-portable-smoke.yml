@@ -17,18 +17,19 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        id: python312
         with:
           python-version: '3.12'
 
       - name: Bootstrap a clean checkout from a different drive letter
         shell: pwsh
         env:
+          ASTUE_PYTHON: ${{ steps.python312.outputs.python-path }}
           PIP_DISABLE_PIP_VERSION_CHECK: '1'
           PIP_NO_INPUT: '1'
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          $basePython = (Get-Command python.exe -CommandType Application).Source
           $checkout = Join-Path $env:RUNNER_TEMP 'Portable SSD copy'
           git clone --quiet --no-local -- $env:GITHUB_WORKSPACE $checkout
           $head = git -C $checkout rev-parse HEAD
@@ -40,7 +41,7 @@ jobs:
           if (Test-Path "$drive\") { throw 'The smoke test drive letter is already in use.' }
           subst.exe $drive $checkout
           try {
-            & "$drive\scripts\bootstrap.ps1" -PythonExecutable $basePython
+            & "$drive\scripts\bootstrap.ps1" -PythonExecutable $env:ASTUE_PYTHON
             $venvPython = Join-Path $env:LOCALAPPDATA 'AgentFoundry\venv312\Scripts\python.exe'
             & $venvPython -m pip check
             if (git -C "$drive\" status --porcelain) { throw 'Bootstrap changed the checkout.' }

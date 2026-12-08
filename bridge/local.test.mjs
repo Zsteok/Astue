@@ -13,7 +13,7 @@ test("five role names preserve model IDs, efforts, and distinct variants", () =>
   const inputs = ids.map((id) => ({ id, label: id, effort: ["low"] }));
   const displayed = displayModels(inputs);
   assert.deepEqual(displayed.map(({ label }) => label),
-    ["霓光", "氢羽", "碳星", "琥珀", "引力", "引力 · 2", "qwen/unrelated-model"]);
+    ["Luna", "Wren", "Jade", "Ember", "Skye", "Skye · 2", "qwen/unrelated-model"]);
   assert.deepEqual(displayed.map(({ role }) => role),
     ["neon", "hydrogen", "carbon", "amber", "gravity", "gravity", undefined]);
   assert.deepEqual(displayed.map(({ id, effort }) => [id, effort]), ids.map((id) => [id, ["low"]]));

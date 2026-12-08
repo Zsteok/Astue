@@ -52,7 +52,7 @@ export class Codex {
 
   async initialize() {
     await this.request("initialize", {
-      clientInfo: { name: "astue", title: "Astue", version: "0.6.3" },
+      clientInfo: { name: "astue", title: "Astue", version: "0.6.4" },
       capabilities: { experimentalApi: true },
     });
     this.write({ method: "initialized" });

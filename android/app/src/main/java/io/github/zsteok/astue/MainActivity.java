@@ -17,6 +17,8 @@ import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -44,7 +46,8 @@ public final class MainActivity extends Activity {
     private AstueLook look;
     private EditText address, token, prompt;
     private Spinner mode, model, effort;
-    private Button send, roleTrigger, exportButton;
+    private Button send, exportButton;
+    private ImageButton roleTrigger;
     private android.widget.ImageView navigator;
     private ScrollView suggestionPane;
     private int activeRole;
@@ -100,7 +103,13 @@ public final class MainActivity extends Activity {
         status.setTextColor(look.secondary);
         Button connect = button(top, "连接", this::connectDialog);
         primary(connect);
-        roleTrigger = button(top, "角色", this::showCast);
+        roleTrigger = new ImageButton(this);
+        roleTrigger.setPadding(dp(4), dp(4), dp(4), dp(4));
+        roleTrigger.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        roleTrigger.setOnClickListener(view -> showCast());
+        LinearLayout.LayoutParams avatarSize = new LinearLayout.LayoutParams(dp(44), dp(44));
+        avatarSize.setMargins(dp(2), 0, dp(2), 0);
+        top.addView(roleTrigger, avatarSize);
         refreshRoleMark();
         button(top, "运行", this::toggleRuntime);
 
@@ -807,10 +816,10 @@ public final class MainActivity extends Activity {
                 usageMeter(dashboard, "输入缓存", rate + "%", rate, "");
             } else usageMeter(dashboard, "输入缓存", "无数据", -1, "");
         } else usageMeter(dashboard, "上下文", "等待数据", -1, "");
-        usageMeter(dashboard, "氢羽", "无额度数据", -1, "");
-        usageMeter(dashboard, "琥珀", "无额度数据", -1, "");
+        usageMeter(dashboard, "Wren", "无额度数据", -1, "");
+        usageMeter(dashboard, "Ember", "无额度数据", -1, "");
         JSONObject limits = snapshot.optJSONObject("limits");
-        if (limits == null) usageMeter(dashboard, "引力", "无额度数据", -1, "");
+        if (limits == null) usageMeter(dashboard, "Skye", "无额度数据", -1, "");
         else {
             JSONObject pools = limits.optJSONObject("rateLimitsByLimitId");
             if (pools != null && pools.length() > 0) pools.keys().forEachRemaining(key -> quotaLine(dashboard, pools.optJSONObject(key)));
@@ -878,14 +887,9 @@ public final class MainActivity extends Activity {
 
     private void refreshRoleMark() {
         if (roleTrigger == null) return;
-        roleTrigger.setText(Cast.NAMES[activeRole]);
-        roleTrigger.setContentDescription("选择角色，当前" + Cast.NAMES[activeRole]);
-        roleTrigger.setTextSize(10);
-        android.graphics.drawable.Drawable image = getDrawable(Cast.ART[activeRole]);
-        if (image != null) {
-            image.setBounds(0, 0, dp(29), dp(29));
-            roleTrigger.setCompoundDrawables(null, image, null, null);
-        }
+        roleTrigger.setContentDescription("选择角色，当前 " + Cast.NAMES[activeRole]);
+        roleTrigger.setImageResource(Cast.ART[activeRole]);
+        look.interactive(roleTrigger, Cast.TINT[activeRole], 22);
         if (navigator != null) navigator.setImageResource(Cast.ART[activeRole]);
     }
 
@@ -981,7 +985,7 @@ public final class MainActivity extends Activity {
         int match = matchingModel(activeRole);
         boolean chosen = match > 0 && model.getSelectedItemPosition() == match;
         if (match > 0) {
-            if (!chosen) primary(button(copy, "启用" + Cast.NAMES[activeRole], () -> {
+            if (!chosen) primary(button(copy, "启用 " + Cast.NAMES[activeRole], () -> {
                 chooseCast(activeRole);
                 buildCast(content, dialog);
             }));

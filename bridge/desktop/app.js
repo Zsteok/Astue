@@ -4,11 +4,11 @@ const connection = byId("connection");
 const prompt = byId("prompt");
 
 const profiles = [
-  ["neon", "霓光", "环月", "浅芋紫 · 月亮与星尘", "Qwen"],
-  ["hydrogen", "氢羽", "携云", "薄荷 · 云朵与晨露", "Gemini"],
-  ["carbon", "碳星", "矿晶", "开心果绿 · 口袋里的宝石", "Llama"],
-  ["amber", "琥珀", "提灯", "杏桃 · 暖灯与毛线", "Claude"],
-  ["gravity", "引力", "星罗盘", "晴蓝 · 星星与风", "ChatGPT"],
+  ["neon", "Luna", "环月", "浅芋紫 · 月亮与星尘", "Qwen"],
+  ["hydrogen", "Wren", "携云", "薄荷 · 云朵与晨露", "Gemini"],
+  ["carbon", "Jade", "矿晶", "开心果绿 · 口袋里的宝石", "Llama"],
+  ["amber", "Ember", "提灯", "杏桃 · 暖灯与毛线", "Claude"],
+  ["gravity", "Skye", "星罗盘", "晴蓝 · 星星与风", "ChatGPT"],
 ];
 const views = {
   overview: ["概览", "我的工作区"], chat: ["对话", "任务接续"], files: ["文件", "工作区文件"], diff: ["Git Diff", "改动审查"],
@@ -131,17 +131,17 @@ function quota(s) {
       Math.round(100 * last.cachedInputTokens / last.inputTokens) + "%" : "无数据", undefined, s?.demoMetrics ? "演示数据" : ""),
   ];
   if (s?.mode === "mock" && s.demoMetrics) {
-    usage.push(meter("氢羽 · 5 小时", "已用 38%", 38, "演示数据"),
-      meter("氢羽 · 周窗口", "已用 64%", 64, "演示数据"),
-      meter("琥珀 / 引力 · 5 小时", "已用 91%", 91, "演示数据 · 接近额度"),
-      meter("琥珀 / 引力 · 周窗口", "已用 53%", 53, "演示数据"));
+    usage.push(meter("Wren · 5 小时", "已用 38%", 38, "演示数据"),
+      meter("Wren · 周窗口", "已用 64%", 64, "演示数据"),
+      meter("Ember / Skye · 5 小时", "已用 91%", 91, "演示数据 · 接近额度"),
+      meter("Ember / Skye · 周窗口", "已用 53%", 53, "演示数据"));
     byId("usage").replaceChildren(...usage);
     return;
   }
   const limits = Object.values(s?.limits?.rateLimitsByLimitId ?? {});
   if (!limits.length && s?.limits?.rateLimits) limits.push(s.limits.rateLimits);
-  usage.push(meter("氢羽", "无额度数据"), meter("琥珀", "无额度数据"));
-  if (!limits.length) usage.push(meter("引力", "无额度数据"));
+  usage.push(meter("Wren", "无额度数据"), meter("Ember", "无额度数据"));
+  if (!limits.length) usage.push(meter("Skye", "无额度数据"));
   for (const pool of limits) {
     for (const window of [pool.primary, pool.secondary].filter(Boolean)) {
       const time = window.resetsAt ? "重置于 " + new Date(window.resetsAt * 1000).toLocaleString() : "";
@@ -757,7 +757,8 @@ function refreshRoster() {
   const role = profiles.find((item) => item[0] === activeRole) ?? profiles[0];
   const trigger = byId("role-trigger");
   trigger.dataset.role = role[0];
-  trigger.replaceChildren(portrait(role[0]), node("span", role[1]));
+  trigger.setAttribute("aria-description", "当前角色 " + role[1]);
+  trigger.replaceChildren(portrait(role[0]));
   const illustration = byId("overview-portrait");
   illustration.closest(".overview-hero").dataset.role = role[0];
   const path = portraitPath(role[0]);
@@ -784,7 +785,7 @@ function renderRoleSheet() {
   const copy = node("div", "", "role-copy");
   copy.append(node("p", role[2], "context-label"), node("h3", role[1]), node("p", role[3], "role-bio"));
   if (match) {
-    if (!chosen) copy.append(button("启用" + role[1], "", () => selectRole(role[0]), "button primary"));
+    if (!chosen) copy.append(button("启用 " + role[1], "", () => selectRole(role[0]), "button primary"));
     else copy.append(node("p", match.label + " · 已选用", "role-status"));
   } else {
     const current = byId("models").selectedOptions[0]?.text;

@@ -1,9 +1,9 @@
 const roles = [
-  ["neon", "霓光", "qwen"],
-  ["hydrogen", "氢羽", "gemini"],
-  ["carbon", "碳星", "llama"],
-  ["amber", "琥珀", "claude"],
-  ["gravity", "引力", "(?:chat)?gpt"],
+  ["neon", "Luna", "qwen"],
+  ["hydrogen", "Wren", "gemini"],
+  ["carbon", "Jade", "llama"],
+  ["amber", "Ember", "claude"],
+  ["gravity", "Skye", "(?:chat)?gpt"],
 ].map(([role, label, family]) => ({
   role, label, pattern: new RegExp("(^|[^a-z0-9])" + family, "i"),
 }));

@@ -4,11 +4,11 @@ const connection = byId("connection");
 const prompt = byId("prompt");
 
 const profiles = [
-  ["neon", "霓光", "星罗盘", "晴蓝 · 星星与风", "Qwen"],
+  ["neon", "霓光", "环月", "浅芋紫 · 月亮与星尘", "Qwen"],
   ["hydrogen", "氢羽", "携云", "薄荷 · 云朵与晨露", "Gemini"],
   ["carbon", "碳星", "矿晶", "开心果绿 · 口袋里的宝石", "Llama"],
   ["amber", "琥珀", "提灯", "杏桃 · 暖灯与毛线", "Claude"],
-  ["gravity", "引力", "环月", "浅芋紫 · 月亮与星尘", "ChatGPT"],
+  ["gravity", "引力", "星罗盘", "晴蓝 · 星星与风", "ChatGPT"],
 ];
 const views = {
   overview: ["概览", "我的工作区"], chat: ["对话", "任务接续"], files: ["文件", "工作区文件"], diff: ["Git Diff", "改动审查"],
@@ -712,9 +712,13 @@ function renderSchedule(schedule) {
   showPanel([form, ...(items.length ? items : [empty("还没有定时任务。")])]);
 }
 
+function portraitPath(id) {
+  const art = { neon: "gravity", gravity: "neon" }[id] ?? id;
+  return "/role-" + art + ".webp";
+}
 function portrait(id, decorative = true) {
   const image = node("img");
-  image.src = "/role-" + id + ".webp";
+  image.src = portraitPath(id);
   image.alt = decorative ? "" : profiles.find((role) => role[0] === id)?.[1] ?? "";
   image.decoding = "async";
   image.draggable = false;
@@ -756,8 +760,8 @@ function refreshRoster() {
   trigger.replaceChildren(portrait(role[0]), node("span", role[1]));
   const illustration = byId("overview-portrait");
   illustration.closest(".overview-hero").dataset.role = role[0];
-  const image = "/role-" + role[0] + ".webp";
-  if (illustration.getAttribute("src") !== image) illustration.src = image;
+  const path = portraitPath(role[0]);
+  if (illustration.getAttribute("src") !== path) illustration.src = path;
   function roster(target) {
     if (!target.children.length) target.replaceChildren(...profiles.map(castButton));
     for (const control of target.children) control.setAttribute("aria-pressed", String(control.dataset.role === activeRole));
@@ -767,7 +771,7 @@ function refreshRoster() {
   if (byId("role-dialog").open) renderRoleSheet();
   for (const glyph of document.querySelectorAll(".message-portrait")) {
     const image = glyph.querySelector("img");
-    if (image) image.src = "/role-" + role[0] + ".webp";
+    if (image) image.src = path;
   }
 }
 function renderRoleSheet() {

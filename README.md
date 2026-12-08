@@ -6,7 +6,7 @@ Astue 是免费开源的电脑至手机接续工具。Windows 上的 Astue 工�
 
 **零账单起步**：离线 mock、Windows Ollama、本地 Git 阅读都无需 VPS、Docker、OpenAI API 密钥或额外服务账号。4G/5G 可通过已有私有网络连接。Codex 模式沿用电脑上合法配置的 Codex 登录或供应商用量，可能有账号额度和费用。
 
-## v0.6.2 界面
+## v0.6.3 界面
 
 网页端有独立的对话、文件、改动、产物和定时任务视图。Android 以原生控件提供底部导航、错误状态和模型面板。玻璃层用于导航和控制区，正文和确认卡保留清晰对比。材质原则参考 [Apple Materials](https://developer.apple.com/design/human-interface-guidelines/materials)。
 

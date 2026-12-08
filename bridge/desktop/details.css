@@ -2,7 +2,7 @@
 [data-role=hydrogen]{--cast-soft:#e2f7ef;--cast-edge:#b2dfd3;--cast-ink:#316c63}
 [data-role=carbon]{--cast-soft:#edf7d9;--cast-edge:#c5d99c;--cast-ink:#4f6b35}
 [data-role=amber]{--cast-soft:#ffebd8;--cast-edge:#f1c8aa;--cast-ink:#8b5131}
-[data-role=gravity]{--cast-soft:#f0e8fc;--cast-edge:#d8bfef;--cast-ink:#715295}
+[data-role=neon]{--cast-soft:#f0e8fc;--cast-edge:#d8bfef;--cast-ink:#715295}
 .role-trigger{display:flex;align-items:center;gap:5px;min-height:42px;padding:3px 8px 3px 3px;border-radius:999px;border:1px solid var(--line);background:var(--optical-fill);color:var(--title);font-size:12px;font-weight:680}
 .role-trigger img{width:34px;height:34px;display:block;object-fit:contain;border-radius:50%;background:var(--cast-soft)}
 .session-tools{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px max(18px, calc((100% - var(--content-width))/2)) 0;flex:none}

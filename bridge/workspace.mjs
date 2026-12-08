@@ -1,0 +1,55 @@
+import { execFile } from "node:child_process";
+import { open, realpath, stat } from "node:fs/promises";
+import { isAbsolute, relative, resolve, sep } from "node:path";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
+const blocked = /(^|\/)(\.git|\.env(?:\.[^/]*)?|secrets?|credentials?|id_(?:rsa|ed25519))(\/|$)|\.(?:pem|key|p12|pfx|sqlite3?|db)$/i;
+const allowedArtifact = /\.(?:apk|pdf|png|jpe?g|webp|gif|mp3|wav|ogg|mp4|webm|docx?|xlsx?|pptx?|wps|txt|md)$/i;
+
+export function artifactPath(file) { return publicPath(file) && allowedArtifact.test(file); }
+
+export function publicPath(file) {
+  return typeof file === "string" && !file.includes("\\") && !file.includes(":")
+    && !file.split("/").some((part) => part === "" || part === ".." || part === ".")
+    && !blocked.test(file);
+}
+
+async function git(root, args) {
+  const { stdout } = await run("git", ["--no-pager", "--literal-pathspecs", "-C", root, ...args], {
+    maxBuffer: 2 * 1024 * 1024, windowsHide: true, timeout: 8000,
+  });
+  return stdout;
+}
+
+export async function files(root) {
+  return (await git(root, ["ls-files", "--cached", "--others", "--exclude-standard", "-z"]))
+    .split("\0").filter(publicPath).slice(0, 4000);
+}
+
+export async function diff(root) {
+  const visible = await files(root);
+  const output = [];
+  for (let start = 0; start < visible.length; start += 80) {
+    const chunk = visible.slice(start, start + 80);
+    output.push(await git(root, ["diff", "--no-ext-diff", "--no-textconv", "HEAD", "--", ...chunk]));
+    if (output.join("").length > 180000) break;
+  }
+  return output.join("").slice(0, 180000);
+}
+
+export async function readFile(root, file, artifacts) {
+  if (!publicPath(file)) throw new Error("文件路径不可用");
+  if (artifacts ? !allowedArtifact.test(file) : !(await files(root)).includes(file)) {
+    throw new Error("文件未共享");
+  }
+  const target = await realpath(resolve(root, file));
+  const path = relative(root, target);
+  if (!path || isAbsolute(path) || path === ".." || path.startsWith(".." + sep) ||
+      !publicPath(path.split(sep).join("/"))) throw new Error("文件超出共享范围");
+  const meta = await stat(target);
+  const max = artifacts ? 128 * 1024 * 1024 : 128 * 1024;
+  if (!meta.isFile() || meta.size > max) throw new Error("文件超过大小限制或不可读");
+  const handle = await open(target, "r");
+  return { handle, size: meta.size };
+}

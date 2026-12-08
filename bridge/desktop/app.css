@@ -1,0 +1,12 @@
+:root{color-scheme:dark;font:15px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;background:#111419;color:#e5ecea}
+*{box-sizing:border-box}body{margin:0}header{padding:20px clamp(18px,5vw,72px);background:#171d24;border-bottom:1px solid #38464a;display:flex;justify-content:space-between;align-items:center}header strong{font-size:28px;letter-spacing:.03em;color:#7de4cb}header p{margin:0;color:#b2c4c4}output{color:#a9decb}
+main{max-width:1400px;margin:auto;display:grid;grid-template-columns:minmax(240px,320px) 1fr;gap:24px;padding:24px clamp(16px,4vw,48px)}
+aside,section{min-width:0;border:1px solid #364249;border-radius:14px;background:#191e25;padding:19px}
+h2{font-size:1rem;margin:22px 0 8px}label{display:block;font-size:.85rem;font-weight:600;margin:6px 0 10px;color:#bdd1d5}
+input,textarea,select,button{font:inherit;color:inherit;border-radius:8px;border:1px solid #4a6266;background:#13191f;padding:8px}
+input,select,textarea{width:100%;margin-top:5px}textarea{resize:vertical}button{background:#253733;cursor:pointer}button:disabled{opacity:.55;cursor:default}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #7de4cb;outline-offset:2px}
+#profiles{display:flex;flex-wrap:wrap;gap:6px}#profiles button{border-bottom:3px solid var(--accent)}#usage{white-space:pre-wrap;font-size:.84rem;color:#c4d6d5}#messages{max-height:54vh;overflow:auto;min-height:180px}
+article{background:#222a33;margin:8px 0;padding:10px 13px;border-radius:9px}article[data-kind=userMessage]{background:#233b37}article b{font-size:.8rem;color:#a7ddd0}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:.5em 0;font:inherit}
+#error{background:#702b36;color:#fff4f5;padding:12px;margin-bottom:10px;border-radius:8px;white-space:pre-wrap}
+.actions,#suggestions{display:flex;gap:6px;flex-wrap:wrap}#workspace{max-height:45vh;overflow:auto;overflow-wrap:anywhere}#workspace button{display:block;text-align:left;margin-top:4px;max-width:100%;overflow-wrap:anywhere}#send{border-top:1px solid #364249;margin-top:12px;padding-top:8px}
+@media(max-width:740px){main{grid-template-columns:1fr}section{grid-row:1}header{gap:12px}#messages{min-height:100px;max-height:40vh}}

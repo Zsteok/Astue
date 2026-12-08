@@ -1,0 +1,154 @@
+import { createServer } from "node:http";
+import { timingSafeEqual } from "node:crypto";
+import { readFile, readdir, realpath } from "node:fs/promises";
+import { basename, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { pipeline } from "node:stream/promises";
+import { pathToFileURL } from "node:url";
+import { Session } from "./session.mjs";
+import * as workspace from "./workspace.mjs";
+
+const asset = (name) => new URL("./desktop/" + name, import.meta.url);
+const publicAssets = {
+  "/": ["index.html", "text/html; charset=utf-8"],
+  "/app.css": ["app.css", "text/css; charset=utf-8"],
+  "/app.js": ["app.js", "text/javascript; charset=utf-8"],
+};
+
+function json(response, status, data) {
+  response.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  response.end(JSON.stringify(data));
+}
+
+function authorized(header, token) {
+  const expected = Buffer.from("Bearer " + token);
+  const actual = Buffer.from(header ?? "");
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+async function body(request) {
+  let data = "";
+  request.setEncoding("utf8");
+  for await (const part of request) {
+    data += part;
+    if (Buffer.byteLength(data) > 54000) throw new Error("请求体过大");
+  }
+  const parsed = JSON.parse(data);
+  if (!parsed || Array.isArray(parsed) || typeof parsed !== "object") throw new Error("请求格式不正确");
+  return parsed;
+}
+
+export async function start(options) {
+  const { port = 8765, mode = "mock", transport = "stdio", binary = "codex" } = options;
+  const token = options.token;
+  if (!/^[!-~]{32,128}$/.test(token ?? "")) throw new Error("请生成 32–128 字符的随机 ASTUE_TOKEN");
+  if (!["mock", "ollama", "codex"].includes(mode)) throw new Error("运行模式无效");
+  if (!["stdio", "proxy"].includes(transport)) throw new Error("Codex 传输模式无效");
+  if (options.threadId && mode !== "codex") throw new Error("仅 Codex 后端可恢复会话");
+  const root = await realpath(resolve(options.root ?? "."));
+  const artifacts = options.artifacts ? await realpath(resolve(options.artifacts)) : null;
+  const session = new Session(mode, root);
+  try {
+    await session.connect({ binary, transport, threadId: options.threadId });
+  } catch (error) {
+    session.close();
+    throw error;
+  }
+
+  const server = createServer(async (request, response) => {
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("Content-Security-Policy", "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+    try {
+      const url = new URL(request.url, "http://localhost");
+      const { pathname } = url;
+      const publicAsset = publicAssets[pathname];
+      if (request.method === "GET" && Array.isArray(publicAsset)) {
+        response.writeHead(200, { "Content-Type": publicAsset[1] });
+        response.end(await readFile(asset(publicAsset[0])));
+        return;
+      }
+      if (!authorized(request.headers.authorization, token)) {
+        json(response, 401, { error: "连接令牌无效" });
+        return;
+      }
+      if (request.method === "GET") {
+        if (pathname === "/api/state") {
+          const state = session.snapshot();
+          if (request.headers["if-none-match"] === '"' + state.revision + '"') {
+            response.writeHead(304).end();
+          } else {
+            response.setHeader("ETag", '"' + state.revision + '"');
+            json(response, 200, state);
+          }
+          return;
+        }
+        if (pathname === "/api/files") return json(response, 200, { files: await workspace.files(root) });
+        if (pathname === "/api/diff") return json(response, 200, { diff: await workspace.diff(root) });
+        if (pathname === "/api/artifacts") {
+          const entries = artifacts ? await readdir(artifacts, { withFileTypes: true }) : [];
+          return json(response, 200, { files: entries.filter((entry) => entry.isFile() &&
+            workspace.artifactPath(entry.name)).map((entry) => entry.name).slice(0, 200) });
+        }
+        if (pathname === "/api/file" || pathname === "/api/artifact") {
+          const shared = pathname === "/api/artifact";
+          const name = url.searchParams.get("path");
+          if (shared && (!artifacts || !name || /[\\/]/.test(name))) throw new Error("产物未共享");
+          const { handle, size } = await workspace.readFile(shared ? artifacts : root, name, shared);
+          if (!shared) {
+            try {
+              const bytes = await handle.readFile();
+              if (bytes.includes(0)) throw new Error("此文件不支持文本预览");
+              return json(response, 200, { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) });
+            } finally { await handle.close(); }
+          }
+          response.writeHead(200, {
+            "Content-Type": "application/octet-stream", "Content-Length": size,
+            "Content-Disposition": "attachment; filename*=UTF-8''" +
+              encodeURIComponent(basename(name)).replace(/[()']/g, (c) => "%" + c.charCodeAt(0).toString(16)),
+          });
+          await pipeline(handle.createReadStream(), response);
+          return;
+        }
+      }
+      if (request.method === "POST") {
+        const data = await body(request);
+        if (pathname === "/api/send") await session.send(data);
+        else if (pathname === "/api/respond") session.respond(data.id, data.decision, data.answers);
+        else if (pathname === "/api/compact") await session.compact();
+        else if (pathname === "/api/refresh") await session.refresh();
+        else return json(response, 404, { error: "接口不存在" });
+        return json(response, 200, session.snapshot());
+      }
+      json(response, 404, { error: "接口不存在" });
+    } catch (error) {
+      if (response.headersSent) response.destroy();
+      else json(response, 400, { error: String(error.message).slice(0, 1500) });
+    }
+  });
+  try {
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(port, "127.0.0.1", resolve);
+    });
+  } catch (error) {
+    session.close();
+    throw error;
+  }
+  server.once("close", () => session.close());
+  return server;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { values } = parseArgs({ options: {
+    root: { type: "string" }, port: { type: "string", default: "8765" },
+    mode: { type: "string", default: "mock" }, artifacts: { type: "string" },
+    transport: { type: "string" }, thread: { type: "string" }, codex: { type: "string" },
+  } });
+  const server = await start({ ...values, port: Number(values.port), token: process.env.ASTUE_TOKEN,
+    binary: values.codex, threadId: values.thread });
+  console.log("Astue " + values.mode + " · http://127.0.0.1:" + server.address().port);
+  process.once("SIGINT", () => server.close());
+  process.once("SIGTERM", () => server.close());
+}

@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { start } from "./server.mjs";
+
+const token = "scope-only-test-token_01234567890123456";
+const auth = { Authorization: "Bearer " + token };
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test("two clients share live changes, a card, failure and revision history", async (t) => {
+  const server = await start({ port: 0, token });
+  t.after(() => server.close());
+  const base = "http://127.0.0.1:" + server.address().port;
+  const view = async () => fetch(base + "/api/state", { headers: auth }).then((r) => r.json());
+  const submit = (route, value) => fetch(base + "/api/" + route, {
+    method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(value),
+  });
+  assert.equal((await fetch(base + "/api/state")).status, 401);
+  assert.equal((await fetch(base)).status, 200);
+  assert.equal((await submit("send", { text: "/card" })).status, 200);
+  assert.equal((await submit("send", { text: "overlap" })).status, 400);
+  await wait(570);
+  const phone = await view();
+  assert.equal(phone.cards[0].id, "mock-card");
+  assert.equal((await submit("respond", { id: phone.cards[0].id, decision: "accept" })).status, 200);
+  assert.equal((await submit("respond", { id: phone.cards[0].id, decision: "accept" })).status, 400);
+  const desktop = await view();
+  assert.equal(desktop.status, "completed");
+  assert.equal(desktop.cards.length, 0);
+  const stable = await fetch(base + "/api/state", { headers: { ...auth, "If-None-Match": '"' + desktop.revision + '"' } });
+  assert.equal(stable.status, 304);
+  await submit("send", { text: "/error" });
+  await wait(570);
+  assert.match((await view()).error, /任务中断/);
+  const reattached = await view();
+  assert.equal(reattached.status, "failed");
+  assert.equal(reattached.failure, 1);
+  assert.ok(reattached.messages.some((message) => message.text === "/card"));
+});
+
+test("workspace avoids ignored secrets and confines artifact downloads", async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), "astue-"));
+  const root = join(folder, "repo");
+  const share = join(folder, "share");
+  await mkdir(root);
+  await mkdir(share);
+  const git = (...args) => execFileSync("git", ["-C", root, ...args], { stdio: "ignore" });
+  git("init");
+  await writeFile(join(root, ".env"), "SECRET=do-not-return");
+  await writeFile(join(root, "guide.md"), "before");
+  await writeFile(join(share, "说明.md"), "artifact");
+  await writeFile(join(share, "oops.key"), "secret");
+  git("add", ".");
+  git("-c", "user.name=Astue QA", "-c", "user.email=test@example.invalid", "commit", "-m", "test");
+  await writeFile(join(root, "guide.md"), "after");
+  await writeFile(join(root, ".env"), "SECRET=still-do-not-return");
+  const server = await start({ port: 0, token, root, artifacts: share });
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    await rm(folder, { recursive: true, force: true });
+  });
+  const api = (path) => fetch("http://127.0.0.1:" + server.address().port + "/api/" + path, { headers: auth });
+  assert.deepEqual((await (await api("files")).json()).files, ["guide.md"]);
+  assert.equal((await api("file?path=.env")).status, 400);
+  const { diff } = await (await api("diff")).json();
+  assert.match(diff, /\+after/);
+  assert.doesNotMatch(diff, /SECRET|\.env/);
+  assert.deepEqual((await (await api("artifacts")).json()).files, ["说明.md"]);
+  assert.equal(await (await api("artifact?path=" + encodeURIComponent("说明.md"))).text(), "artifact");
+  assert.equal((await api("artifact?path=..%2F%2Eenv")).status, 400);
+  assert.equal((await api("artifact?path=oops.key")).status, 400);
+});

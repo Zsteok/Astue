@@ -16,3 +16,10 @@ __pycache__/
 .venv/
 .venv-*/
 
+
+# Android local SDK and build state
+android/.gradle/
+android/local.properties
+android/**/build/
+*.jks
+*.keystore

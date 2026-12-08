@@ -28,6 +28,7 @@ let skill = "";
 let cachedFiles = [];
 let active = "chat";
 let viewGeneration = 0;
+let diffTimer = 0;
 let pollGeneration = 0;
 let previewUrl = "";
 let profileSignature = "";
@@ -576,6 +577,7 @@ function clearPreview() {
 }
 async function chooseView(name) {
   if (!Object.hasOwn(views, name)) return;
+  clearTimeout(diffTimer);
   active = name;
   const turn = ++viewGeneration;
   clearPreview();
@@ -597,12 +599,15 @@ async function chooseView(name) {
     showPanel([empty("连接后查看" + label), button("连接工作区", "key", connectDialog, "button primary")]);
     return;
   }
+  if (name === "diff") {
+    watchDiff(turn);
+    return;
+  }
   showPanel([empty("读取中…")]);
   try {
-    const data = name === "diff" && state?.diff ? { diff: state.diff } : await api(name);
+    const data = await api(name);
     if (turn !== viewGeneration) return;
-    if (name === "diff") renderDiff(data.diff);
-    else if (name === "schedule") renderSchedule(data);
+    if (name === "schedule") renderSchedule(data);
     else {
       if (name === "files") cachedFiles = data.files;
       if (name === "artifacts") { artifactCount = data.files.length; updateSessionTools(); }
@@ -613,8 +618,48 @@ async function chooseView(name) {
   }
 }
 document.querySelectorAll("[data-view]").forEach((nav) => { nav.onclick = () => chooseView(nav.dataset.view); });
-function renderDiff(diff) {
-  if (!diff) { showPanel([empty("当前没有可审查的改动。")]); return; }
+function watchDiff(generation) {
+  const status = node("p", t("读取中…"), "diff-live-status context-label");
+  status.setAttribute("role", "status");
+  const result = node("div");
+  const turn = button("本轮差异", "diff", () => {
+    showPanel([button("实时改动", "refresh", () => chooseView("diff")), diffContent(state?.diff)]);
+    clearTimeout(diffTimer);
+  });
+  showPanel([turn, status, result]);
+  let displayed;
+  let revision = "";
+  async function check() {
+    if (generation !== viewGeneration || !result.isConnected) return;
+    if (!document.hidden) {
+      try {
+        const data = await api("diff", null, revision);
+        if (generation !== viewGeneration || !result.isConnected) return;
+        const selection = window.getSelection();
+        if (data && (selection?.isCollapsed !== false || !result.contains(selection.anchorNode))) {
+          revision = data.revision ?? "";
+          if (data.diff !== displayed) {
+            displayed = data.diff;
+            const view = byId("workspace-view");
+            const offset = view.scrollTop;
+            result.replaceChildren(diffContent(displayed));
+            view.scrollTop = offset;
+          }
+        }
+        status.dataset.error = "false";
+        status.textContent = t("实时查看中");
+      } catch {
+        if (generation !== viewGeneration || !result.isConnected) return;
+        status.dataset.error = "true";
+        status.textContent = t("差异读取失败，正在重试");
+      }
+    }
+    diffTimer = setTimeout(check, 1500);
+  }
+  void check();
+}
+function diffContent(diff) {
+  if (!diff) return empty("当前没有可审查的改动。");
   const box = node("div", "", "mono diff-box");
   for (const value of diff.split("\n")) {
     const row = node("span", value || " ", "diff-line");
@@ -622,7 +667,7 @@ function renderDiff(diff) {
       value.startsWith("+") ? "add" : value.startsWith("-") ? "remove" : "context";
     box.append(row);
   }
-  showPanel([box]);
+  return box;
 }
 function renderFiles(name, paths) {
   if (!paths.length) { showPanel([empty(name === "files" ? "当前没有已共享的工作区文件。" : "当前没有可用产物。")]); return; }

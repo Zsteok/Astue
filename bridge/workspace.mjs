@@ -28,11 +28,13 @@ export async function files(root) {
 }
 
 export async function diff(root) {
-  const visible = await files(root);
+  const options = ["diff", "--no-ext-diff", "--no-textconv", "--no-renames"];
+  const changed = await git(root, [...options, "--name-only", "-z", "HEAD", "--"]);
+  const visible = changed.split("\0").filter(publicPath).slice(0, 4000);
   const output = [];
   for (let start = 0; start < visible.length; start += 80) {
     const chunk = visible.slice(start, start + 80);
-    output.push(await git(root, ["diff", "--no-ext-diff", "--no-textconv", "HEAD", "--", ...chunk]));
+    output.push(await git(root, [...options, "HEAD", "--", ...chunk]));
     if (output.join("").length > 180000) break;
   }
   return output.join("").slice(0, 180000);

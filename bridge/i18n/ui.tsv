@@ -206,3 +206,7 @@ SSH 转发 · 回环	SSH forwarding · loopback	SSH 轉送 · 回送	SSH 転送 
 搜索产物	Search artifacts	搜尋產物	成果物を検索	Buscar resultados	Rechercher des livrables	Artefakte suchen
 预览图片失败	Could not preview the image	無法預覽圖片	画像をプレビューできません	No se pudo previsualizar la imagen	Impossible de prévisualiser l’image	Bildvorschau fehlgeschlagen
 图片太大，请保存后打开	Image too large. Save it to open it.	圖片太大，請儲存後開啟	画像が大きすぎます。保存して開いてください。	La imagen es demasiado grande. Guárdala para abrirla.	L’image est trop grande. Enregistrez-la pour l’ouvrir.	Das Bild ist zu groß. Speichere es, um es zu öffnen.
+实时改动	Live changes	即時變更	変更のライブ表示	Cambios en directo	Modifications en direct	Live-Änderungen
+本轮差异	Turn diff	本輪差異	今回の差分	Diferencias del turno	Diff du tour	Diff des Durchgangs
+实时查看中	Live updates on	即時更新中	ライブ更新中	Actualizaciones en directo	Mise à jour en direct	Live-Aktualisierung aktiv
+差异读取失败，正在重试	Could not read changes · Retrying	無法讀取變更，正在重試	変更を読み込めません · 再試行中	No se pudieron leer los cambios · Reintentando	Impossible de lire les modifications · Nouvelle tentative	Änderungen konnten nicht gelesen werden · Neuer Versuch

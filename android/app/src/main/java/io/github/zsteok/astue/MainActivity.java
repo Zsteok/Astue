@@ -55,6 +55,7 @@ public final class MainActivity extends Activity {
     private int activeRole;
     private BridgeClient client;
     private SshTerminal terminal;
+    private LiveDiff liveDiff;
     private JSONObject snapshot;
     private JSONArray fileIndex = new JSONArray();
     private String revision = "", selectedSkill = "", selectedArtifact = "";
@@ -275,9 +276,7 @@ public final class MainActivity extends Activity {
         dock.setElevation(dp(2));
         dockItem(dock, AstueIcon.Mark.CHAT, "对话", () -> history.post(this::scrollToLatest));
         dockItem(dock, AstueIcon.Mark.FOLDER, "文件", () -> files(false));
-        dockItem(dock, AstueIcon.Mark.DIFF, "改动", () -> request("diff", null, result ->
-                viewer("Git Diff", snapshot != null && !snapshot.optString("diff").isEmpty() ?
-                        snapshot.optString("diff") : result.optString("diff", "没有改动"))));
+        dockItem(dock, AstueIcon.Mark.DIFF, "改动", this::openLiveDiff);
         dockItem(dock, AstueIcon.Mark.ARTIFACTS, "产物", () -> files(true));
         dockItem(dock, AstueIcon.Mark.CLOCK, "定时", () -> request("schedule", null, this::schedule));
 
@@ -428,13 +427,33 @@ public final class MainActivity extends Activity {
         status.setText("后台报错通知已启用");
     }
 
-    @Override protected void onResume() { super.onResume(); resumed = true; poll(); }
-    @Override protected void onPause() { resumed = false; super.onPause(); }
+    @Override protected void onResume() {
+        super.onResume();
+        resumed = true;
+        poll();
+        if (liveDiff != null) liveDiff.setForeground(true);
+    }
+    @Override protected void onPause() {
+        resumed = false;
+        if (liveDiff != null) liveDiff.setForeground(false);
+        super.onPause();
+    }
     @Override protected void onDestroy() {
+        if (liveDiff != null) liveDiff.dismiss();
         ui.removeCallbacksAndMessages(null);
         requests.shutdownNow();
         if (terminal != null) terminal.close();
         super.onDestroy();
+    }
+
+    private void openLiveDiff() {
+        if (client == null) { showError(tr("请先连接桥接。")); return; }
+        if (liveDiff != null) liveDiff.dismiss();
+        liveDiff = new LiveDiff(this, look, strings, ui, requests, client, () -> {
+            String diff = snapshot == null ? "" : snapshot.optString("diff");
+            viewer(tr("本轮差异"), diff.isEmpty() ? tr("当前没有可审查的改动。") : diff);
+        });
+        liveDiff.show(resumed);
     }
 
     private void poll() {

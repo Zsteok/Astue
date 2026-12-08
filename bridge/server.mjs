@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { readFile, readdir, realpath } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -66,6 +66,7 @@ export async function start(options) {
     throw error;
   }
 
+  let readingDiff;
   const server = createServer(async (request, response) => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("X-Content-Type-Options", "nosniff");
@@ -97,7 +98,16 @@ export async function start(options) {
         }
         if (pathname === "/api/schedule") return json(response, 200, schedule.snapshot());
         if (pathname === "/api/files") return json(response, 200, { files: await workspace.files(root) });
-        if (pathname === "/api/diff") return json(response, 200, { diff: await workspace.diff(root) });
+        if (pathname === "/api/diff") {
+          readingDiff ??= workspace.diff(root).finally(() => { readingDiff = undefined; });
+          const diff = await readingDiff;
+          const revision = createHash("sha256").update(diff).digest("hex");
+          const etag = '"' + revision + '"';
+          response.setHeader("ETag", etag);
+          if (request.headers["if-none-match"] === etag) response.writeHead(304).end();
+          else json(response, 200, { diff, revision });
+          return;
+        }
         if (pathname === "/api/artifacts") {
           const entries = artifacts ? await readdir(artifacts, { withFileTypes: true }) : [];
           return json(response, 200, { files: entries.filter((entry) => entry.isFile() &&

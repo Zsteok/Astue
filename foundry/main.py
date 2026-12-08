@@ -7,7 +7,7 @@ from uuid import UUID
 
 import httpx
 from agents import Agent, ModelSettings, OpenAIResponsesModel, RunConfig, Runner
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Response
 from openai import APITimeoutError, AsyncOpenAI
 from openai.types.shared import Reasoning
 from pydantic import BaseModel, Field
@@ -27,9 +27,30 @@ class Task(BaseModel):
     allow_cloud: bool = False
 
 
+class TaskStatus(BaseModel):
+    request_id: UUID
+    accepted_at: str
+    route: Literal["mock", "local", "cloud"]
+    status: Literal["started", "ok", "unknown"]
+    input_tokens: int | None
+    output_tokens: int | None
+
+
 def secret(name):
     path = os.getenv(name + "_FILE")
     return Path(path).read_text(encoding="utf-8").strip() if path else os.getenv(name, "")
+
+
+def require_token(authorization: str):
+    token = secret("AF_API_TOKEN")
+    if len(token) < 32:
+        raise HTTPException(503, "Configure AF_API_TOKEN")
+    if not hmac.compare_digest(authorization.encode(), ("Bearer " + token).encode()):
+        raise HTTPException(401, "Invalid bearer token")
+
+
+def ledger_path() -> Path:
+    return Path(os.getenv("AF_DB", "data/ledger.sqlite3"))
 
 
 async def local(text):
@@ -68,11 +89,7 @@ async def health():
 
 @app.post("/tasks")
 async def tasks(task: Task, authorization: str = Header(default="")):
-    token = secret("AF_API_TOKEN")
-    if len(token) < 32:
-        raise HTTPException(503, "Configure AF_API_TOKEN")
-    if not hmac.compare_digest(authorization.encode(), ("Bearer " + token).encode()):
-        raise HTTPException(401, "Invalid bearer token")
+    require_token(authorization)
     if not task.text.strip() or len(task.text.encode("utf-8")) > (
         2400 if task.mode == "local" else 8192
     ):
@@ -90,7 +107,7 @@ async def tasks(task: Task, authorization: str = Header(default="")):
     if slots.locked():
         raise HTTPException(429, "Busy. Request was not accepted.")
 
-    path = Path(os.getenv("AF_DB", "data/ledger.sqlite3"))
+    path = ledger_path()
     request_id = str(task.request_id)
     daily = min(50, int(os.getenv("AF_DAILY_CALLS", "25")))
     monthly = min(1000, int(os.getenv("AF_MONTHLY_CALLS", "750")))
@@ -118,4 +135,14 @@ async def tasks(task: Task, authorization: str = Header(default="")):
         ledger.finish(path, request_id, "ok", input_tokens, output_tokens)
     return {"request_id": request_id, "route": task.mode, "answer": answer,
             "input_tokens": input_tokens, "output_tokens": output_tokens}
+
+
+@app.get("/tasks/{request_id}", response_model=TaskStatus)
+def get_task_status(request_id: UUID, response: Response, authorization: str = Header(default="")):
+    require_token(authorization)
+    entry = ledger.task_status(ledger_path(), str(request_id))
+    if entry is None:
+        raise HTTPException(404, "Request ID not found in this ledger", headers={"Cache-Control": "no-store"})
+    response.headers["Cache-Control"] = "no-store"
+    return entry
 

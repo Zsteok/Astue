@@ -120,6 +120,14 @@ jobs:
               restore_endpoint = "http://127.0.0.1:18001"
               with client.open(restore_endpoint + "/health", timeout=5) as response:
                   assert response.status == 200 and json.load(response) == {"status": "ok"}
+              status_request = Request(
+                  f"{restore_endpoint}/tasks/{request_id}", headers={"Authorization": "Bearer " + token}
+              )
+              with client.open(status_request, timeout=5) as response:
+                  assert response.status == 200 and response.headers["Cache-Control"] == "no-store"
+                  entry = json.load(response)
+                  assert entry["request_id"] == request_id and entry["status"] == "ok"
+                  assert entry["route"] == "mock" and "answer" not in entry
               replay = Request(restore_endpoint + "/tasks", task.data, task.headers)
               try:
                   with client.open(replay, timeout=10):

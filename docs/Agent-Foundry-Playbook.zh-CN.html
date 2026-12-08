@@ -167,7 +167,7 @@ Invoke-FoundryTask 'mock' '用于验收的合成资料'
 # Invoke-FoundryTask 'local' '请总结：今天发布脚本和手册。'
 # 加载云端项目密钥后，仅使用虚构样例：
 # Invoke-FoundryTask 'cloud' '请把这句缩成十个字：今天完成一次模拟恢复。' $true</code></pre></figure>
-<p>每次请求保留 UUID。已接受 ID 的再次提交返回 409，响应丢失时查看账本和供应商用量，避免用新 ID 盲目重跑。HTTP 429 busy 表示未接收，可适当等待后复用同一个 ID。配额耗尽等到 UTC 重置。502/504 对已受理的供应商请求留下 unknown 状态，超时前供应商仍可能完成并收费。配置开关改动后重启服务。</p>
+<p>每次请求保留 UUID。已接受 ID 的再次提交返回 409。响应丢失时，用上面同一组认证头运行 <code>Invoke-RestMethod &quot;$api/tasks/&lt;原 UUID&gt;&quot; -Headers $headers</code> 查询受理时间、路由、状态和用量。查询返回 404 表示该编号不在当前账本中。状态 started 表示已受理但尚无完成记录，ok 表示已完成，unknown 表示无法确认供应商结果。HTTP 429 busy 表示未接收，可适当等待后复用同一个 ID。配额耗尽等到 UTC 重置。502/504 对已受理的供应商请求留下 unknown 状态，超时前供应商仍可能完成并收费。重试前核对供应商用量。配置开关改动后重启服务。</p>
 <p>凭据从密码管理器重新注入。公开仓库泄露时先撤销与轮换，复核供应商账单、应用日志和 Git 历史。仅删除当前文件会留下历史副本。VPS 使用专用密钥文件，详见第 09 节。<a href="https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety">OpenAI API 密钥安全</a></p></section>\n<section id="tests"><h2>07　测试、配额账本和应用演进</h2><figure><figcaption>PowerShell</figcaption><pre><code>&amp; $py -m pytest -q
 &amp; $py -m pip check
 &amp; $py -m compileall -q foundry

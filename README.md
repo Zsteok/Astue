@@ -11,6 +11,8 @@
 
 服务使用 POST /tasks，提交 request_id（UUID）、text、mode（mock/local/cloud）和 allow_cloud。重复已受理 ID 返回 409。SQLite 只记录运行元信息，任务结果由响应返回。
 
+提交超时或收到 409 时，用相同的 Bearer 令牌向 `GET /tasks/{request_id}` 查询原编号。它返回受理时间、路由、状态和已记录的 Token 用量。`started` 表示已受理但尚无完成记录，`ok` 表示已完成，`unknown` 表示供应商结果不确定。`404` 表示当前账本查不到该编号。状态查询不会触发模型调用，任务正文和回答不在账本里。
+
 - AF_LOCAL_ENABLED=1 启用 Windows 原生 Ollama。AF_LOCAL_MODEL 默认 qwen3:4b。
 - AF_API_TOKEN 或 AF_API_TOKEN_FILE 用于鉴权，至少 32 字符。
 - OPENAI_API_KEY 或 OPENAI_API_KEY_FILE 用于云端，云模型快照固定在源码中。

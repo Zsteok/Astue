@@ -22,6 +22,31 @@ def connection(path: Path):
     return sqlite3.connect(path, timeout=5)
 
 
+def task_status(path: Path, request_id: str) -> dict | None:
+    if not path.is_file():
+        return None
+    uri = path.resolve().as_uri()
+    if not uri.startswith("file:///"):
+        # SQLite needs an empty authority for a Windows UNC path.
+        uri = "file:////" + uri.removeprefix("file://")
+    try:
+        with closing(sqlite3.connect(uri + "?mode=ro", uri=True, timeout=5)) as db:
+            calls = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='calls'").fetchone()
+            if calls is None:
+                return None
+            db.row_factory = sqlite3.Row
+            row = db.execute(
+                """SELECT id AS request_id, at AS accepted_at, route, status, input_tokens, output_tokens
+                   FROM calls WHERE id=?""",
+                (request_id,),
+            ).fetchone()
+            return dict(row) if row else None
+    except sqlite3.OperationalError as exc:
+        if exc.sqlite_errorcode == sqlite3.SQLITE_CANTOPEN and not path.exists():
+            return None
+        raise
+
+
 def claim(path, request_id, route, daily, monthly):
     now = datetime.now(timezone.utc).isoformat()
     with closing(connection(path)) as db, db:

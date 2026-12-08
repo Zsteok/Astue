@@ -42,6 +42,34 @@ def test_mock_auth_and_dedup(client):
     result = client.post("/tasks", json=body, headers=HEADERS)
     assert result.json()["route"] == "mock"
     assert client.post("/tasks", json=body, headers=HEADERS).status_code == 409
+    path = "/tasks/" + body["request_id"]
+    assert client.get(path).status_code == 401
+    status = client.get(path, headers=HEADERS)
+    assert status.status_code == 200
+    assert status.headers["Cache-Control"] == "no-store"
+    data = status.json()
+    accepted_at = datetime.fromisoformat(data.pop("accepted_at"))
+    assert accepted_at.utcoffset().total_seconds() == 0
+    assert data == {"request_id": body["request_id"], "route": "mock", "status": "ok",
+                    "input_tokens": None, "output_tokens": None}
+
+
+def test_task_status_before_the_ledger_is_created(client, tmp_path):
+    path = "/tasks/" + str(uuid4())
+    assert client.get(path).status_code == 401
+    response = client.get(path, headers=HEADERS)
+    assert response.status_code == 404
+    assert response.headers["Cache-Control"] == "no-store"
+    assert not (tmp_path / "ledger.sqlite3").exists()
+
+
+def test_task_status_reads_existing_ledger_with_special_chars_in_path(client, monkeypatch, tmp_path):
+    path = tmp_path / "old ledger #1" / "ledger.sqlite3"
+    monkeypatch.setenv("AF_DB", str(path))
+    request_id = str(uuid4())
+    ledger.claim(path, request_id, "mock", daily=0, monthly=0)
+    result = client.get("/tasks/" + request_id, headers=HEADERS)
+    assert result.status_code == 200 and result.json()["status"] == "started"
 
 
 def test_cloud_requires_consent(client):
@@ -72,8 +100,11 @@ def test_cloud_daily_quota_and_backup(client, monkeypatch, tmp_path):
         return "回答", 10, 20
 
     monkeypatch.setattr(main, "cloud", fake)
-    assert client.post("/tasks", json=task("cloud", allow_cloud=True),
+    original = task("cloud", allow_cloud=True)
+    assert client.post("/tasks", json=original,
                        headers=HEADERS).json()["output_tokens"] == 20
+    status = client.get("/tasks/" + original["request_id"], headers=HEADERS).json()
+    assert (status["status"], status["input_tokens"], status["output_tokens"]) == ("ok", 10, 20)
     assert client.post("/tasks", json=task("cloud", allow_cloud=True),
                        headers=HEADERS).status_code == 429
     target = tmp_path / "backup.sqlite3"
@@ -172,6 +203,9 @@ def test_sdk_quota_and_timeout_do_not_retry(client, monkeypatch, tmp_path, failu
     assert client.post("/tasks", json=original, headers=HEADERS).status_code == 409
     fresh = task("cloud", allow_cloud=True)
     assert client.post("/tasks", json=fresh, headers=HEADERS).status_code == 429
+    lookup = client.get("/tasks/" + original["request_id"], headers=HEADERS).json()
+    assert lookup["status"] == "unknown"
+    assert client.get("/tasks/" + fresh["request_id"], headers=HEADERS).status_code == 404
     assert requests == ["/v1/responses"]
     with closing(connection(tmp_path / "ledger.sqlite3")) as db:
         assert db.execute("SELECT id, status, input_tokens, output_tokens FROM calls").fetchall() == [

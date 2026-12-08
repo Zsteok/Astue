@@ -1,8 +1,14 @@
 # Astue 接续工作台
 
+![Astue v0.4 网页工作台](docs/astue-workbench.webp)
+
 Astue 是免费开源的电脑至手机接续工具。Windows 上的 Astue 工作台和 Android 客户端连接同一个桥接进程，接收同一会话的结构化消息、步骤、确认卡片和错误。Android 使用系统原生控件渲染。
 
 **零账单起步**：离线 mock、Windows Ollama、本地 Git 阅读都无需 VPS、Docker、OpenAI API 密钥或额外服务账号。4G/5G 可通过已有私有网络连接。Codex 模式沿用电脑上合法配置的 Codex 登录或供应商用量，可能有账号额度和费用。
+
+## v0.4 界面
+
+网页端有独立的对话、文件、改动、产物和定时任务视图，支持浅色、深色和窄屏停靠栏。Android 以原生控件提供同一套品牌、底部导航、错误状态和模型面板。玻璃层用于导航和控制区，正文和确认卡保留清晰对比。材质原则参考 [Apple Materials](https://developer.apple.com/design/human-interface-guidelines/materials)。
 
 ## 电脑起步
 
@@ -36,7 +42,7 @@ node --test bridge/bridge.test.mjs bridge/local.test.mjs
 | 手机本机 PRoot | Android 上已经在 PRoot/Termux 安装 Node.js 22+，并放置该仓库 | 在手机执行 `node bridge/server.mjs --mode mock`。手机运行 llama.cpp 后可用 `--mode llama`，运行本机 Ollama 后可用 `--mode ollama`。模型和运行时单独安装，见下方 |
 | SSH 转发 | 已有授权连接的 SSH 主机 | 从手机的 SSH 客户端执行 `ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8765:127.0.0.1:8765 用户@主机`，手机填 `http://127.0.0.1:8765`。只使用已经验证过的 SSH 主机密钥 |
 
-`ollama` 模式固定本机回环、最多带入最近 10 条历史并使用 4K 上下文。默认 `mock`，选择 Ollama 不会转云。Codex 模式可以从后端提供的模型和推理档位中选择，并使用 `/compact`。Neon、Hydrogen、Carbon、Claude、GPT 是模型角色入口，对应模型只有在当前后端实际返回时才激活。Gemini 和 Claude 池尚未接入，本版只读 Codex 返回的实际窗口、用量、缓存和上下文数据。
+`ollama` 模式固定本机回环、最多带入最近 10 条历史并使用 4K 上下文。默认 `mock`，选择 Ollama 不会转云。Codex 模式可以从后端提供的模型和推理档位中选择，并使用 `/compact`。霓光、氢羽、碳星、琥珀、引力是 Astue 原创模型角色入口，对应模型只有在当前后端实际返回时才激活。Gemini 和 Claude 池尚未接入，本版只读 Codex 返回的实际窗口、用量、缓存和上下文数据。
 
 Astue 的桌面工作台与手机对接的是同一桥接会话。可用 `-ThreadId <同工作区的本地 ID>` 恢复同工作区的 Codex 会话。已在独立 Codex 窗口运行的任务不能由另一 App Server 直接接管。共享 App Server 的 `-Transport proxy` 仅适用于有兼容本机控制套接字的环境，具体第三方客户端与现有线程接续需实测。如果想直接接续官方 Codex 应用当下正在运行的会话，可用 [OpenAI 官方 Codex 远程功能](https://developers.openai.com/blog/mastering-codex-remote-for-engineering)。Astue 本身使用 [公开 App Server 协议](https://developers.openai.com/codex/app-server/)。
 

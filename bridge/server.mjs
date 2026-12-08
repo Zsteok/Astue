@@ -14,6 +14,8 @@ const publicAssets = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/app.css": ["app.css", "text/css; charset=utf-8"],
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
+  "/astue.svg": ["astue.svg", "image/svg+xml"],
+  "/portraits.svg": ["portraits.svg", "image/svg+xml"],
 };
 
 function json(response, status, data) {
@@ -63,7 +65,7 @@ export async function start(options) {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("X-Content-Type-Options", "nosniff");
     response.setHeader("Referrer-Policy", "no-referrer");
-    response.setHeader("Content-Security-Policy", "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+    response.setHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'");
     try {
       const url = new URL(request.url, "http://localhost");
       const { pathname } = url;

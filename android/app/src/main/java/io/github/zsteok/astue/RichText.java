@@ -3,7 +3,6 @@ package io.github.zsteok.astue;
 import android.graphics.Typeface;
 import android.text.Spannable;
 import android.text.SpannableStringBuilder;
-import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
 import android.text.style.TypefaceSpan;
@@ -29,7 +28,6 @@ final class RichText {
             if (code || math) {
                 out.append(math ? math(line) : line);
                 span(out, new TypefaceSpan("monospace"), start);
-                span(out, new ForegroundColorSpan(0xff9ee0ce), start);
             } else {
                 int level = 0;
                 while (level < line.length() && line.charAt(level) == '#' && level < 6) level++;

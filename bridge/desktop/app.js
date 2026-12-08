@@ -1,302 +1,551 @@
-const find = (id) => document.getElementById(id);
+const byId = (id) => document.getElementById(id);
+const svg = "http://www.w3.org/2000/svg";
+const connection = byId("connection");
+const prompt = byId("prompt");
+
+const profiles = [
+  ["neon", "霓光", /qwen|gemma/i], ["hydrogen", "氢羽", /gemini/i],
+  ["carbon", "碳星", /llama|mistral|deepseek/i], ["amber", "琥珀", /claude/i],
+  ["gravity", "引力", /gpt/i],
+];
+const views = {
+  chat: ["对话", "任务接续"], files: ["文件", "工作区文件"], diff: ["Git Diff", "改动审查"],
+  artifacts: ["产物", "交付产物"], schedule: ["定时任务", "定时任务"],
+};
+const states = { idle: "已连接", running: "进行中", completed: "已完成",
+  interrupted: "已暂停", failed: "任务报错" };
+const backends = { mock: "离线演示", ollama: "Ollama · 本机", llama: "llama.cpp · 本机", codex: "Codex · 桌面桥" };
+
 let token = "";
 let state;
 let revision = "";
-let activeSkill = "";
+let online = false;
+let skill = "";
 let cachedFiles = [];
-let lastFailure = 0;
-let connected = false;
+let active = "chat";
+let viewGeneration = 0;
+let pollGeneration = 0;
+let previewUrl = "";
+let profileSignature = "";
 
-const profiles = [
-  ["Neon", "#5de6d1", /qwen|gemma/i], ["Hydrogen", "#8fc9ff", /gemini/i],
-  ["Carbon", "#d2dec9", /deepseek|mistral|llama/i], ["Claude", "#f4aa7f", /claude/i],
-  ["GPT", "#c5acff", /gpt/i],
-];
-
-function element(tag, text) {
-  const el = document.createElement(tag);
-  el.textContent = text;
-  return el;
+function node(tag, text = "", className = "") {
+  const child = document.createElement(tag);
+  child.textContent = text;
+  if (className) child.className = className;
+  return child;
 }
-
+function icon(name, external = false) {
+  const wrapper = document.createElementNS(svg, "svg");
+  wrapper.setAttribute("class", "icon");
+  wrapper.setAttribute("aria-hidden", "true");
+  if (external) wrapper.setAttribute("viewBox", "0 0 64 64");
+  const use = document.createElementNS(svg, "use");
+  use.setAttribute("href", external ? "/portraits.svg#" + name : "#i-" + name);
+  wrapper.append(use);
+  return wrapper;
+}
+function button(text, glyph, action, classes = "button") {
+  const control = node("button", "", classes);
+  control.type = "button";
+  if (glyph) control.append(icon(glyph));
+  control.append(document.createTextNode(text));
+  control.onclick = action;
+  return control;
+}
+function notice(text) {
+  const message = byId("error");
+  message.textContent = text;
+  message.hidden = !text;
+}
+function connectDialog() {
+  byId("connect-error").hidden = true;
+  if (!byId("connection-dialog").open) byId("connection-dialog").showModal();
+}
+function setConnection(text, value) {
+  connection.querySelector("span").textContent = text;
+  connection.dataset.state = value;
+}
 async function request(path, data, tag) {
+  if (!token) throw new Error("请先连接工作区");
   const headers = { Authorization: "Bearer " + token };
   if (tag) headers["If-None-Match"] = '"' + tag + '"';
   if (data) headers["Content-Type"] = "application/json";
   const response = await fetch("/api/" + path, {
     method: data ? "POST" : "GET", headers, body: data ? JSON.stringify(data) : undefined,
+    signal: AbortSignal.timeout(data ? 24000 : 7500),
   });
   if (response.status === 304) return null;
-  if (!response.ok) throw new Error((await response.json()).error);
+  if (response.status === 401) throw new Error("桥接令牌无效，请重新连接");
+  if (!response.ok) throw new Error((await response.json()).error ?? ("连接错误 " + response.status));
   return response;
 }
-
 async function api(path, data, tag) {
-  const response = await request(path, data, tag);
-  return response?.json();
+  return (await request(path, data, tag))?.json();
 }
-
-function alert(message) {
-  find("error").textContent = message;
-  find("error").hidden = !message;
+function effect() {
+  const model = state?.models.find((entry) => entry.id === byId("models").value);
+  const control = byId("effort");
+  const previous = control.value;
+  control.replaceChildren(new Option("默认", ""), ...(model?.effort ?? []).map((name) => new Option(name, name)));
+  if ([...control.options].some((option) => option.value === previous)) control.value = previous;
+  for (const item of byId("profiles").children) {
+    item.setAttribute("aria-pressed", Boolean(model && item.dataset.model === model.id));
+  }
 }
-
-function refreshEffort() {
-  const entry = state?.models.find((model) => model.id === find("models").value);
-  const select = find("effort");
-  const old = select.value;
-  select.replaceChildren(new Option("后端默认", ""), ...(entry?.effort ?? []).map((name) => new Option(name, name)));
-  if ([...select.options].some((option) => option.value === old)) select.value = old;
-}
-
-function render(s) {
-  if (!s || s.revision === revision) return;
-  const split = (key) => key.split(":");
-  const [nextId, nextVersion] = split(s.revision);
-  const [oldId, oldVersion] = split(revision);
-  if (nextId === oldId && Number(nextVersion) < Number(oldVersion)) return;
-  const previous = state;
-  revision = s.revision;
-  state = s;
-  find("connection").textContent = s.mode + " · " + (s.status ?? "idle");
-  find("sendButton").disabled = s.status === "running";
-  if (s.error && s.failure !== lastFailure) alert(s.error);
-  else if (!s.error && previous?.error) alert("");
-  lastFailure = s.failure;
-  const list = find("messages");
-  const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 45;
-  list.replaceChildren(...s.messages.map((message) => {
-    const row = element("article", "");
-    row.dataset.kind = message.type;
-    row.append(element("b", ({ userMessage: "你", agentMessage: "助手", commandExecution: "执行",
-      fileChange: "改动", plan: "计划" })[message.type] ?? message.type), element("pre", message.text));
-    return row;
+function modelPanel(models) {
+  const signature = JSON.stringify(models);
+  if (signature === profileSignature) return;
+  profileSignature = signature;
+  const control = byId("models");
+  const old = control.value;
+  control.replaceChildren(new Option("后端默认", ""), ...models.map((m) => new Option(m.label, m.id)));
+  if (models.some((m) => m.id === old)) control.value = old;
+  byId("profiles").replaceChildren(...profiles.map(([id, label, pattern]) => {
+    const match = models.find((m) => pattern.test(m.id));
+    const item = button(label, "", () => { control.value = match.id; effect(); }, "profile");
+    item.prepend(icon(id, true));
+    item.dataset.model = match?.id ?? "";
+    item.disabled = !match;
+    item.title = match?.label ?? label + "当前不可用";
+    return item;
   }));
-  if (nearBottom) list.scrollTop = list.scrollHeight;
-  find("plan").replaceChildren(...s.plan.map((step) => element("p", step.status + " · " + step.step)));
-  if (JSON.stringify(previous?.models) !== JSON.stringify(s.models)) {
-    const model = find("models");
-    const old = model.value;
-    model.replaceChildren(new Option("后端默认", ""), ...s.models.map((entry) => new Option(entry.label, entry.id)));
-    if (s.models.some((entry) => entry.id === old)) model.value = old;
-    refreshEffort();
-    find("profiles").replaceChildren(...profiles.map(([name, color, pattern]) => {
-      const match = s.models.find((entry) => pattern.test(entry.id));
-      const button = element("button", name);
-      button.disabled = !match;
-      button.title = match?.label ?? "当前后端不可用";
-      button.style.setProperty("--accent", color);
-      button.onclick = () => { model.value = match.id; refreshEffort(); };
-      return button;
-    }));
-  }
-  if (JSON.stringify(previous?.cards) !== JSON.stringify(s.cards)) {
-    find("cards").replaceChildren(...s.cards.map(cardNode));
-  }
-  const usage = s.usage?.last;
-  const lines = [
-    usage ? "上下文最近一轮：" + (usage.inputTokens ?? "未知") + " / " + (s.usage.modelContextWindow ?? "未知") : "上下文：等待数据",
-    Number.isFinite(usage?.cachedInputTokens) && usage.inputTokens > 0 ?
-      "缓存输入：" + Math.round(100 * usage.cachedInputTokens / usage.inputTokens) + "%" : "缓存输入：无数据",
-    "Gemini 池：未连接",
-  ];
-  const limits = Object.values(s.limits?.rateLimitsByLimitId ?? {});
-  if (!limits.length && s.limits?.rateLimits) limits.push(s.limits.rateLimits);
-  lines.push(...(limits.length ? limits.flatMap((pool) => [pool.limitName ?? pool.limitId ?? "Codex 额度",
-    ...[pool.primary, pool.secondary].filter(Boolean).map((w) => {
-      const time = w.resetsAt ? " · " + new Date(w.resetsAt * 1000).toLocaleString() : "";
-      return (w.windowDurationMins ?? "?") + " 分钟 · 已用 " + w.usedPercent + "%" +
-        (w.usedPercent >= 90 ? " · 即将耗尽" : "") + time;
-    })]) : ["Claude/GPT 池：当前无额度数据"]));
-  find("usage").textContent = lines.join("\n");
+  effect();
 }
-
-function cardNode(card) {
-  const row = element("article", "");
-  row.append(element("b", card.title), element("pre", card.text));
-  const answers = {};
-  for (const question of card.questions) {
-    const label = element("label", question.question);
-    const input = document.createElement(question.options?.length ? "select" : "input");
-    if (question.options?.length) input.replaceChildren(new Option("请选择", ""),
-      ...question.options.map((option) => new Option(option.label + " · " + option.description, option.label)));
-    label.append(input);
-    row.append(label);
-    answers[question.id] = input;
+function meter(label, value, percentage, detail) {
+  const box = node("div", "", "meter");
+  const line = node("div", "", "meter-head");
+  line.append(node("strong", label), node("span", value));
+  box.append(line);
+  if (Number.isFinite(percentage)) {
+    const progress = node("progress");
+    progress.max = 100;
+    progress.value = Math.max(0, Math.min(100, percentage));
+    progress.setAttribute("aria-label", label + "占用");
+    box.dataset.warn = percentage >= 90;
+    box.append(progress);
   }
-  const choices = card.kind === "question" ? ["send"] : card.options;
-  for (const choice of choices) {
-    const button = element("button", ({ accept: "同意一次", decline: "拒绝", cancel: "中断", send: "提交回答" })[choice]);
-    button.onclick = () => perform("respond", { id: card.id, decision: choice,
-      answers: Object.fromEntries(Object.entries(answers).map(([id, input]) => [id, input.value])) });
-    row.append(button);
+  if (detail) box.append(node("p", detail));
+  return box;
+}
+function quota(s) {
+  const last = s?.usage?.last;
+  const context = s?.usage?.modelContextWindow;
+  const used = last?.totalTokens ?? last?.inputTokens;
+  const usage = [
+    meter("上下文", Number.isFinite(used) ? used.toLocaleString() + (context ? " / " + context.toLocaleString() : "") : "等待数据",
+      context && Number.isFinite(used) ? 100 * used / context : undefined, s?.demoMetrics ? "最近一轮 · 演示数据" : "最近一轮"),
+    meter("输入缓存", Number.isFinite(last?.cachedInputTokens) && last.inputTokens > 0 ?
+      Math.round(100 * last.cachedInputTokens / last.inputTokens) + "%" : "无数据", undefined, s?.demoMetrics ? "演示数据" : ""),
+  ];
+  if (s?.mode === "mock" && s.demoMetrics) {
+    usage.push(meter("Gemini · 5 小时", "已用 38%", 38, "演示数据"),
+      meter("Gemini · 周窗口", "已用 64%", 64, "演示数据"),
+      meter("Claude / GPT · 5 小时", "已用 91%", 91, "演示数据 · 接近额度"),
+      meter("Claude / GPT · 周窗口", "已用 53%", 53, "演示数据"));
+    byId("usage").replaceChildren(...usage);
+    return;
   }
+  const limits = Object.values(s?.limits?.rateLimitsByLimitId ?? {});
+  if (!limits.length && s?.limits?.rateLimits) limits.push(s.limits.rateLimits);
+  usage.push(meter("Gemini", "未连接"), meter("Claude", "未连接"));
+  if (!limits.length) usage.push(meter("GPT / Codex", "无额度数据"));
+  for (const pool of limits) {
+    for (const window of [pool.primary, pool.secondary].filter(Boolean)) {
+      const time = window.resetsAt ? "重置于 " + new Date(window.resetsAt * 1000).toLocaleString() : "";
+      const minutes = window.windowDurationMins;
+      const period = minutes === 300 ? "5 小时" : minutes === 10080 ? "周窗口" : minutes ? minutes + " 分钟" : "";
+      usage.push(meter([pool.limitName ?? pool.limitId ?? "Codex", period].filter(Boolean).join(" · "),
+        "已用 " + window.usedPercent + "%", window.usedPercent, time));
+    }
+  }
+  byId("usage").replaceChildren(...usage);
+}
+function messageNode(message) {
+  const role = {
+    userMessage: ["你", "mobile"], agentMessage: ["助手", "spark"], commandExecution: ["终端", "terminal"],
+    fileChange: ["改动", "diff"], plan: ["计划", "stack"],
+  }[message.type] ?? [message.type, "conversation"];
+  const row = node("article", "", "message");
+  row.dataset.kind = message.type;
+  const glyph = node("span", "", "message-glyph");
+  glyph.append(icon(role[1]));
+  const body = node("div", "", "message-body");
+  body.append(node("b", role[0]), node("pre", message.text, message.type === "commandExecution" ? "mono" : ""));
+  row.append(glyph, body);
   return row;
 }
-
-async function perform(path, data) {
-  try { render(await api(path, data)); } catch (error) { alert(error.message); }
+function planBox(steps) {
+  if (!steps.length) return [];
+  const plan = node("div", "", "plan-box");
+  plan.append(node("strong", "执行计划"));
+  for (const step of steps) {
+    const item = node("div", step.step, "plan-step");
+    item.prepend(icon(step.status === "completed" ? "check" : step.status === "inProgress" ? "pulse" : "clock"));
+    plan.append(item);
+  }
+  return [plan];
 }
-
+function cardNode(card) {
+  const row = node("article", "", "approval");
+  const heading = node("div", "", "approval-head");
+  heading.append(icon("shield"), node("span", ({
+    "item/commandExecution/requestApproval": "确认执行命令",
+    "item/fileChange/requestApproval": "确认修改文件",
+    "item/tool/requestUserInput": "需要你的回答",
+  })[card.title] ?? card.title));
+  row.append(heading);
+  if (card.text) row.append(node("pre", card.text));
+  const answers = new Map();
+  for (const question of card.questions) {
+    const label = node("label", question.question);
+    const control = node(question.options?.length ? "select" : "input");
+    if (question.options?.length) control.replaceChildren(new Option("请选择", ""),
+      ...question.options.map((option) => new Option(option.label + " · " + option.description, option.label)));
+    label.append(control);
+    row.append(label);
+    answers.set(question.id, control);
+  }
+  const actions = node("div", "", "actions");
+  for (const choice of card.kind === "question" ? ["send"] : card.options) {
+    actions.append(button(({ accept: "同意一次", decline: "拒绝", cancel: "中断", send: "提交回答" })[choice], "",
+      () => perform("respond", { id: card.id, decision: choice,
+        answers: Object.fromEntries([...answers].map(([id, control]) => [id, control.value])) }),
+      choice === "accept" || choice === "send" ? "button primary" : "button"));
+  }
+  row.append(actions);
+  return row;
+}
+function acceptState(next) {
+  if (!next || next.revision === revision) return;
+  const [epoch, version] = next.revision.split(":");
+  const [oldEpoch, oldVersion] = revision.split(":");
+  if (epoch === oldEpoch && Number(version) < Number(oldVersion)) return;
+  const old = state;
+  revision = next.revision;
+  state = next;
+  const mode = backends[next.mode] ?? next.mode;
+  setConnection(mode, next.status === "failed" ? "failed" : "online");
+  byId("workspace-mode").textContent = mode;
+  byId("privacy-title").textContent = next.mode === "codex" ? "Codex 账号与额度" : "本机运行";
+  byId("privacy-text").textContent = next.mode === "mock" ? "演示无需模型与 API 密钥" :
+    next.mode === "codex" ? "用量随现有账号结算" : "使用回环上的本机模型";
+  byId("view-state").dataset.state = next.status;
+  byId("view-state").textContent = states[next.status] ?? next.status;
+  byId("view-state").hidden = active !== "chat";
+  byId("sendButton").disabled = next.status === "running";
+  byId("welcome").hidden = next.messages.length > 0 || next.cards.length > 0;
+  byId("welcome-connect").hidden = true;
+  if (!byId("welcome").hidden) byId("welcome").querySelector("p").textContent = "工作区已连接，可以输入任务或从左侧打开文件与产物。";
+  if (next.error || old?.error) notice(next.error ?? "");
+  const scrolling = byId("chat-scroll");
+  const nearBottom = scrolling.scrollHeight - scrolling.scrollTop - scrolling.clientHeight < 65;
+  if (JSON.stringify(old?.messages) !== JSON.stringify(next.messages)) byId("messages").replaceChildren(...next.messages.map(messageNode));
+  if (JSON.stringify(old?.plan) !== JSON.stringify(next.plan)) byId("plan").replaceChildren(...planBox(next.plan));
+  if (JSON.stringify(old?.cards) !== JSON.stringify(next.cards)) byId("cards").replaceChildren(...next.cards.map(cardNode));
+  if (nearBottom) scrolling.scrollTop = scrolling.scrollHeight;
+  modelPanel(next.models);
+  quota(next);
+}
+async function perform(path, data) {
+  try { acceptState(await api(path, data)); }
+  catch (error) { notice(error.message); }
+}
 async function poll() {
   if (!token) return;
+  const generation = pollGeneration;
   try {
-    render(await api("state", null, revision));
-    if (!connected) {
-      connected = true;
-      cachedFiles = (await api("files").catch(() => ({ files: [] }))).files;
-      alert(state?.error ?? "");
-      find("connection").textContent = state.mode + " · " + state.status;
+    const next = await api("state", null, revision);
+    if (generation !== pollGeneration) return;
+    acceptState(next);
+    if (!online) {
+      online = true;
+      setConnection(backends[state.mode] ?? state.mode, state.status === "failed" ? "failed" : "online");
+      notice(state.error);
+      const result = await api("files").catch(() => ({ files: [] }));
+      if (generation === pollGeneration) cachedFiles = result.files;
     }
   } catch (error) {
-    connected = false;
-    find("connection").textContent = "连接中断，正在重试";
-    alert(error.message);
+    if (generation !== pollGeneration) return;
+    online = false;
+    setConnection("连接中断", "failed");
+    notice(error.message);
   }
 }
-
-find("connect").onsubmit = async (event) => {
+byId("connect").onsubmit = async (event) => {
   event.preventDefault();
-  token = find("token").value.trim();
-  find("token").value = "";
-  revision = "";
-  connected = false;
-  await poll();
-};
-
-find("send").onsubmit = async (event) => {
-  event.preventDefault();
-  const prompt = find("prompt");
-  const text = prompt.value.trim();
-  if (!text) return;
+  const dialogError = byId("connect-error");
+  const input = byId("token");
+  const generation = ++pollGeneration;
+  token = input.value.trim();
+  revision = ""; online = false;
   try {
-    render(text === "/compact" ? await api("compact", {}) : await api("send", {
-      text, model: find("models").value, effort: find("effort").value, skill: activeSkill,
-    }));
-    prompt.value = "";
-    activeSkill = "";
-    find("suggestions").replaceChildren();
-  } catch (error) { alert(error.message); }
+    const next = await api("state");
+    if (generation !== pollGeneration) return;
+    acceptState(next);
+    online = true;
+    notice(next.error ?? "");
+    input.value = "";
+    byId("connection-dialog").close();
+    const result = await api("files").catch(() => ({ files: [] }));
+    if (generation === pollGeneration) cachedFiles = result.files;
+    if (active !== "chat") await chooseView(active);
+  } catch (error) {
+    if (generation !== pollGeneration) return;
+    token = "";
+    dialogError.textContent = error.message;
+    dialogError.hidden = false;
+  }
 };
-find("refresh").onclick = () => perform("refresh", {});
-find("models").onchange = refreshEffort;
-find("prompt").oninput = () => {
-  const prompt = find("prompt");
+byId("open-connect").onclick = connectDialog;
+byId("welcome-connect").onclick = connectDialog;
+byId("devices").onclick = () => byId("device-dialog").showModal();
+document.querySelectorAll(".close-dialog").forEach((control) => { control.onclick = () => control.closest("dialog").close(); });
+byId("models").onchange = effect;
+byId("refresh").onclick = () => token ? perform("refresh", {}) : connectDialog();
+byId("toggle-inspector").onclick = (event) => {
+  const expanded = byId("inspector").classList.toggle("open");
+  event.currentTarget.setAttribute("aria-expanded", expanded);
+};
+
+const prefersDark = matchMedia("(prefers-color-scheme: dark)");
+let theme;
+try { theme = localStorage.getItem("astue-theme"); } catch {}
+function themeChanged() {
+  const selected = theme ?? (prefersDark.matches ? "dark" : "light");
+  document.documentElement.dataset.theme = selected;
+  byId("theme").title = selected === "dark" ? "切换浅色" : "切换深色";
+}
+themeChanged();
+prefersDark.addEventListener("change", themeChanged);
+byId("theme").onclick = () => {
+  theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  try { localStorage.setItem("astue-theme", theme); } catch {}
+  themeChanged();
+};
+
+byId("send").onsubmit = async (event) => {
+  event.preventDefault();
+  const text = prompt.value.trim();
+  if (!token) { connectDialog(); return; }
+  if (!text || state?.status === "running") return;
+  try {
+    acceptState(text === "/compact" ? await api("compact", {}) : await api("send", {
+      text, model: byId("models").value, effort: byId("effort").value, skill,
+    }));
+    if (prompt.value.trim() === text) prompt.value = "";
+    skill = "";
+    byId("skill-selection").textContent = "";
+    byId("suggestions").replaceChildren();
+  } catch (error) { notice(error.message); }
+};
+prompt.onkeydown = (event) => {
+  if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.isComposing) {
+    event.preventDefault(); byId("send").requestSubmit();
+  } else if (event.key === "Escape") byId("suggestions").replaceChildren();
+};
+for (const [control, value] of [["slash", "/"], ["mention", "@"]]) {
+  byId(control).onclick = () => {
+    prompt.value += (prompt.value && !/\s$/.test(prompt.value) ? " " : "") + value;
+    prompt.focus(); suggest();
+  };
+}
+function suggest() {
   const word = prompt.value.match(/(?:^|\s)([/@][^\s]*)$/)?.[1] ?? "";
-  const suggestions = find("suggestions");
-  suggestions.replaceChildren();
+  const target = byId("suggestions");
+  target.replaceChildren();
   if (word.startsWith("@")) {
     const query = word.slice(1).toLowerCase();
     for (const file of cachedFiles.filter((name) => name.toLowerCase().includes(query)).slice(0, 8)) {
-      const button = element("button", file);
-      button.type = "button";
-      button.onclick = () => {
+      target.append(button(file, "folder", () => {
         prompt.value = prompt.value.slice(0, -word.length) + "@" + file + " ";
-        suggestions.replaceChildren();
-        prompt.focus();
-      };
-      suggestions.append(button);
+        target.replaceChildren(); prompt.focus();
+      }));
     }
   } else if (word.startsWith("/") && state) {
     const query = word.slice(1).toLowerCase();
-    const entries = [{ name: "compact" }, ...state.skills, ...state.plugins]
-      .filter((entry) => entry.name?.toLowerCase().includes(query)).slice(0, 10);
-    for (const entry of entries) {
-      const button = element("button", "/" + entry.name);
-      button.type = "button";
-      if (entry.id && !entry.path) button.disabled = true;
-      button.onclick = () => {
-        activeSkill = entry.path ?? "";
-        prompt.value = entry.path ? prompt.value.slice(0, -word.length) : "/compact";
-        suggestions.replaceChildren(element("span", entry.path ? "Skill：" + entry.name : ""));
-        prompt.focus();
-      };
-      suggestions.append(button);
+    const builtins = state.mode === "mock" ? [{ name: "tour" }, { name: "card" }, { name: "error" }] : [{ name: "compact" }];
+    for (const entry of [...builtins, ...state.skills, ...state.plugins].filter(
+      (e) => e.name?.toLowerCase().includes(query)).slice(0, 10)) {
+      const option = button("/" + entry.name, "", () => {
+        skill = entry.path ?? "";
+        prompt.value = entry.path ? prompt.value.slice(0, -word.length) : "/" + entry.name;
+        byId("skill-selection").textContent = skill ? "Skill · " + entry.name : "";
+        target.replaceChildren(); prompt.focus();
+      });
+      if (entry.id && !entry.path) option.disabled = true;
+      target.append(option);
     }
   }
-};
-
-async function panel(path) {
-  const panel = find("workspace");
-  try {
-    if (path === "diff") {
-      panel.replaceChildren(element("pre", state?.diff || (await api(path)).diff || "没有跟踪文件改动"));
-      return;
-    }
-    const { files } = await api(path);
-    if (path === "files") cachedFiles = files;
-    panel.replaceChildren(...files.map((file) => {
-      const button = element("button", file);
-      button.onclick = async () => {
-        try {
-          const encoded = encodeURIComponent(file);
-          if (path === "files") {
-            panel.prepend(element("pre", (await api("file?path=" + encoded)).text));
-          } else {
-            const blob = await (await request("artifact?path=" + encoded)).blob();
-            const link = document.createElement("a");
-            link.href = URL.createObjectURL(blob);
-            link.download = file;
-            link.click();
-            setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-          }
-        } catch (error) { alert(error.message); }
-      };
-      return button;
-    }));
-  } catch (error) { alert(error.message); }
 }
-for (const path of ["files", "diff", "artifacts"]) find(path).onclick = () => panel(path);
+prompt.oninput = suggest;
+
+modelPanel([]);
+quota(null);
 async function monitor() {
   await poll();
-  setTimeout(monitor, 1200);
+  setTimeout(monitor, 1050);
 }
 void monitor();
 
-async function showSchedule() {
-  const panel = find("workspace");
-  try {
-    const schedule = await api("schedule");
-    panel.replaceChildren();
-    if (!schedule.enabled) {
-      panel.append(element("p", "桥接主机启用本地定时任务后可添加。"));
-      return;
-    }
-    const form = element("form", "");
-    const input = (label, type, value) => {
-      const field = element("label", label);
-      const control = element("input", "");
-      control.type = type;
-      control.value = value;
-      control.required = true;
-      field.append(control);
-      form.append(field);
-      return control;
-    };
-    const text = input("提示词", "text", "");
-    const delay = input("延迟（分钟）", "number", "1");
-    const repeat = input("重复间隔（分钟，0 为一次）", "number", "0");
-    form.append(element("button", "保存定时任务"));
-    form.onsubmit = async (event) => {
-      event.preventDefault();
-      try {
-        await api("schedule", { text: text.value, delayMinutes: Number(delay.value), repeatMinutes: Number(repeat.value) });
-        await showSchedule();
-      } catch (error) { alert(error.message); }
-    };
-    panel.append(form);
-    for (const job of schedule.jobs) {
-      const row = element("article", "");
-      row.append(element("p", job.state + " · " + new Date(job.nextAt).toLocaleString()), element("p", job.text));
-      const remove = element("button", "移除");
-      remove.disabled = job.state === "running";
-      remove.onclick = async () => {
-        try { await api("schedule/remove", { id: job.id }); await showSchedule(); }
-        catch (error) { alert(error.message); }
-      };
-      row.append(remove);
-      panel.append(row);
-    }
-  } catch (error) { alert(error.message); }
+function showPanel(body) { byId("workspace").replaceChildren(...body); }
+function empty(text) { return node("div", text, "weather-empty"); }
+function clearPreview() {
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = "";
 }
-find("schedule").onclick = showSchedule;
+async function chooseView(name) {
+  if (!Object.hasOwn(views, name)) return;
+  active = name;
+  const turn = ++viewGeneration;
+  clearPreview();
+  const [label, title] = views[name];
+  byId("view-title").textContent = title;
+  byId("view-context").textContent = "工作区 / " + label;
+  byId("chat-view").hidden = name !== "chat";
+  byId("workspace-view").hidden = name === "chat";
+  byId("view-state").hidden = name !== "chat" || !state;
+  for (const nav of document.querySelectorAll("[data-view]")) {
+    if (nav.dataset.view === name) nav.setAttribute("aria-current", "page");
+    else nav.removeAttribute("aria-current");
+  }
+  if (name === "chat") return;
+  if (!token) {
+    showPanel([empty("连接后查看" + label), button("连接工作区", "key", connectDialog, "button primary")]);
+    return;
+  }
+  showPanel([empty("读取中…")]);
+  try {
+    const data = name === "diff" && state?.diff ? { diff: state.diff } : await api(name);
+    if (turn !== viewGeneration) return;
+    if (name === "diff") renderDiff(data.diff);
+    else if (name === "schedule") renderSchedule(data);
+    else {
+      if (name === "files") cachedFiles = data.files;
+      renderFiles(name, data.files);
+    }
+  } catch (error) {
+    if (turn === viewGeneration) showPanel([empty(error.message), button("重试", "refresh", () => chooseView(name))]);
+  }
+}
+document.querySelectorAll("[data-view]").forEach((nav) => { nav.onclick = () => chooseView(nav.dataset.view); });
+function renderDiff(diff) {
+  if (!diff) { showPanel([empty("当前没有可审查的改动。")]); return; }
+  const box = node("div", "", "mono diff-box");
+  for (const value of diff.split("\n")) {
+    const row = node("span", value || " ", "diff-line");
+    row.dataset.kind = /^(diff |index |@@|\+\+\+|---)/.test(value) ? "meta" :
+      value.startsWith("+") ? "add" : value.startsWith("-") ? "remove" : "context";
+    box.append(row);
+  }
+  showPanel([box]);
+}
+function renderFiles(name, paths) {
+  if (!paths.length) { showPanel([empty(name === "files" ? "当前没有已共享的工作区文件。" : "当前没有可用产物。")]); return; }
+  const tools = node("div", "", "file-toolbox");
+  const search = node("input");
+  search.type = "search";
+  search.setAttribute("aria-label", "按文件名搜索");
+  search.placeholder = "按文件名搜索";
+  tools.append(search, button("刷新", "refresh", () => chooseView(name)));
+  const results = node("ul", "", "list");
+  const list = () => {
+    const query = search.value.trim().toLowerCase();
+    const entries = paths.filter((file) => file.toLowerCase().includes(query)).slice(0, 300);
+    results.replaceChildren(...entries.map((file) => {
+      const row = node("li");
+      const hit = button(file, name === "files" ? "folder" : "stack", () => openFile(name, file), "file-row");
+      hit.append(icon("chevron"));
+      row.append(hit);
+      return row;
+    }));
+    if (!entries.length) results.append(node("li", "没有匹配的文件。", "weather-empty"));
+  };
+  search.oninput = list;
+  list();
+  showPanel([tools, results]);
+}
+const mediaTypes = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp",
+  mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", mp4: "video/mp4", webm: "video/webm" };
+async function openFile(name, file) {
+  const turn = ++viewGeneration;
+  const endpoint = (name === "files" ? "file" : "artifact") + "?path=" + encodeURIComponent(file);
+  showPanel([empty("读取 " + file + "…")]);
+  try {
+    const box = node("section", "", "file-viewer");
+    const head = node("div", "", "viewer-head");
+    head.append(node("strong", file), button("返回列表", "", () => chooseView(name)));
+    box.append(head);
+    if (name === "files") {
+      const data = await api(endpoint);
+      if (turn !== viewGeneration) return;
+      box.append(node("pre", data.text, "mono"));
+    } else {
+      const response = await request(endpoint);
+      const extension = file.split(".").pop().toLowerCase();
+      const type = mediaTypes[extension];
+      const blob = await response.blob();
+      if (turn !== viewGeneration) return;
+      clearPreview();
+      previewUrl = URL.createObjectURL(type ? new Blob([blob], { type }) : blob);
+      const download = node("a", "保存文件", "button");
+      download.href = previewUrl;
+      download.download = file;
+      head.append(download);
+      if (type) {
+        const category = type.split("/")[0];
+        const preview = node(category === "image" ? "img" : category, "", "file-preview");
+        preview.src = previewUrl;
+        if (category === "image") preview.alt = file;
+        else { preview.controls = true; preview.preload = "metadata"; }
+        box.append(preview);
+      } else if (["md", "txt"].includes(extension)) {
+        box.append(node("pre", (await blob.text()).slice(0, 180000), "mono"));
+      } else box.append(node("p", "保存后可用系统应用打开。", "muted"));
+    }
+    if (turn === viewGeneration) showPanel([box]);
+  } catch (error) {
+    if (turn === viewGeneration) showPanel([empty(error.message), button("返回列表", "", () => chooseView(name))]);
+  }
+}
+function renderSchedule(schedule) {
+  if (!schedule.enabled) { showPanel([empty("桥接主机启用定时任务后，可以添加仅使用本机后端的任务。")]); return; }
+  const form = node("form", "", "schedule-form");
+  form.append(node("strong", "新建本机任务"));
+  function field(parent, text, type, value) {
+    const label = node("label", text);
+    const input = node("input");
+    input.type = type; input.value = value; input.required = true;
+    label.append(input); parent.append(label);
+    return input;
+  }
+  const text = field(form, "提示词", "text", "");
+  text.maxLength = 4000;
+  const fields = node("div", "", "schedule-fields");
+  const delay = field(fields, "延迟（分钟）", "number", "1");
+  const repeat = field(fields, "重复间隔（分钟，0 为一次）", "number", "0");
+  delay.min = 1; repeat.min = 0;
+  const save = node("button", "保存定时任务", "button primary");
+  save.type = "submit";
+  form.append(fields, save);
+  form.onsubmit = async (event) => {
+    event.preventDefault(); save.disabled = true;
+    try {
+      const value = await api("schedule", { text: text.value, delayMinutes: Number(delay.value), repeatMinutes: Number(repeat.value) });
+      if (active === "schedule") renderSchedule(value);
+    } catch (error) { form.append(node("p", error.message, "muted")); save.disabled = false; }
+  };
+  const items = schedule.jobs.map((job) => {
+    const row = node("article", "", "job");
+    const head = node("div", "", "job-head");
+    const when = ({ scheduled: "待执行", running: "进行中", completed: "已完成", failed: "失败", unknown: "状态未知" })[job.state] ?? job.state;
+    head.append(node("strong", when), node("span", new Date(job.nextAt).toLocaleString(), "muted"));
+    const remove = button("移除", "", async () => {
+      try { const next = await api("schedule/remove", { id: job.id }); if (active === "schedule") renderSchedule(next); }
+      catch (error) { row.append(node("p", error.message, "muted")); }
+    });
+    remove.disabled = job.state === "running";
+    row.append(head, node("p", job.text), remove);
+    return row;
+  });
+  showPanel([form, ...(items.length ? items : [empty("还没有定时任务。")])]);
+}

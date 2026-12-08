@@ -42,6 +42,7 @@ export class Session {
     this.limits = null;
     this.skills = [];
     this.plugins = [];
+    this.demoMetrics = false;
   }
 
   touch() { this.#revision++; }
@@ -50,7 +51,7 @@ export class Session {
     return {
       revision: this.#generation + ":" + this.#revision, mode: this.mode, status: this.status,
       thread: this.#thread, messages: this.messages, error: this.error, failure: this.failure,
-      diff: this.diff, plan: this.plan, usage: this.usage, models: this.models,
+      diff: this.diff, plan: this.plan, usage: this.usage, models: this.models, demoMetrics: this.demoMetrics,
       limits: this.limits, skills: this.skills, plugins: this.plugins,
       cards: [...this.#pending.values()].map(({ card }) => card),
     };
@@ -204,6 +205,7 @@ export class Session {
     else {
       this.record({ id: randomUUID(), type: "agentMessage", text: "已收到选择：" + (decision ?? "已回答") });
       this.status = "completed";
+      if (this.demoMetrics) this.plan = this.plan.map((step) => ({ ...step, status: "completed" }));
     }
     this.touch();
   }
@@ -233,9 +235,21 @@ export class Session {
     }
     this.record({ id: randomUUID(), type: "userMessage" }, text);
     if (this.mode === "mock") {
+      if (text === "/tour") {
+        this.demoMetrics = true;
+        this.usage = { last: { totalTokens: 7600, inputTokens: 6200, cachedInputTokens: 2400 },
+          modelContextWindow: 16384 };
+        this.plan = [
+          { step: "读取工作区文件", status: "completed" },
+          { step: "整理改动并生成验收产物", status: "completed" },
+          { step: "交给你确认", status: "inProgress" },
+        ];
+        this.record({ id: randomUUID(), type: "agentMessage" },
+          "示例改动已经就绪。可从左侧打开 Git Diff 和产物，再回来处理这张确认卡。");
+      }
       setTimeout(() => {
         if (text === "/error") { this.fail(new Error("离线演示：执行端任务中断")); return; }
-        if (text === "/card") {
+        if (text === "/card" || text === "/tour") {
           this.#pending.set("mock-card", { card: {
             id: "mock-card", kind: "approval", title: "演示交互卡",
             text: "请选择是否继续演示。此卡片不执行命令。",

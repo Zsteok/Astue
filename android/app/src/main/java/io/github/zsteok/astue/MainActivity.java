@@ -4,7 +4,6 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
@@ -39,7 +38,9 @@ public final class MainActivity extends Activity {
     private final ExecutorService requests = Executors.newFixedThreadPool(2);
     private LinearLayout root, messages, cards, suggestions, profiles;
     private ScrollView history;
-    private TextView status, warning;
+    private TextView status, warning, taskStatus;
+    private LinearLayout runtime, welcome;
+    private AstueLook look;
     private EditText address, token, prompt;
     private Spinner mode, model, effort;
     private Button send;
@@ -55,86 +56,166 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle bundle) {
         super.onCreate(bundle);
-        getWindow().setStatusBarColor(0xff182124);
-        getWindow().setNavigationBarColor(0xff182124);
+        look = new AstueLook(this);
+        getWindow().setStatusBarColor(look.page);
+        getWindow().setNavigationBarColor(look.page);
         root = column();
-        root.setBackgroundColor(0xff151a20);
-        int padding = dp(14);
-        root.setPadding(padding, dp(8), padding, padding);
+        root.setBackground(look.backdrop());
+        int padding = dp(12);
+        root.setPadding(padding, dp(8), padding, dp(8));
         if (Build.VERSION.SDK_INT >= 35) root.setOnApplyWindowInsetsListener((view, insets) -> {
             android.graphics.Insets system = insets.getInsets(android.view.WindowInsets.Type.systemBars()
                     | android.view.WindowInsets.Type.ime());
-            view.setPadding(padding, dp(8) + system.top, padding, padding + system.bottom);
+            view.setPadding(padding, dp(8) + system.top, padding, dp(8) + system.bottom);
             return insets;
         });
         setContentView(root);
 
         LinearLayout top = row(root);
-        TextView title = label(top, "Astue", 25);
-        title.setTextColor(0xff80ddc5);
-        button(top, "连接设置", this::connectDialog);
-        button(top, "后台报错", this::monitor);
-        status = label(root, "等待连接", 14);
-        warning = label(root, "", 14);
-        warning.setBackgroundColor(0xff6a2633);
-        warning.setPadding(dp(8), dp(5), dp(8), dp(5));
-        warning.setVisibility(TextView.GONE);
+        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(8), dp(6), dp(8), dp(6));
+        top.setBackground(look.raised());
+        android.widget.ImageView logo = new android.widget.ImageView(this);
+        logo.setImageResource(R.drawable.astue_mark);
+        top.addView(logo, new LinearLayout.LayoutParams(dp(39), dp(39)));
+        LinearLayout wordmark = column();
+        wordmark.setPadding(dp(8), 0, 0, 0);
+        top.addView(wordmark, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView title = label(wordmark, "Astue", 23);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setLetterSpacing(-.04f);
+        status = label(wordmark, "等待连接", 11);
+        status.setTextColor(look.secondary);
+        Button connect = button(top, "连接", this::connectDialog);
+        primary(connect);
+        button(top, "运行", this::toggleRuntime);
 
-        LinearLayout tools = row(root);
-        button(tools, "文件", () -> files(false));
-        button(tools, "Diff", () -> request("diff", null, result ->
-                viewer("Git Diff", snapshot != null && !snapshot.optString("diff").isEmpty() ?
-                        snapshot.optString("diff") : result.optString("diff", "没有改动"))));
-        button(tools, "产物", () -> files(true));
-        button(tools, "额度", () -> statusDetail());
-        LinearLayout engineering = row(root);
-        button(engineering, "SSH 终端", () -> {
-            if (terminal != null) terminal.close();
-            terminal = new SshTerminal(this);
-            terminal.open();
-        });
-        button(engineering, "定时任务", () -> request("schedule", null, this::schedule));
+        runtime = column();
+        runtime.setPadding(dp(9), dp(7), dp(9), dp(5));
+        runtime.setBackground(look.raised());
+        LinearLayout.LayoutParams runtimeParams = new LinearLayout.LayoutParams(-1, -2);
+        runtimeParams.topMargin = dp(6);
+        root.addView(runtime, runtimeParams);
+        runtime.setVisibility(TextView.GONE);
 
-        LinearLayout options = row(root);
+        profiles = new HorizontalScrollViewBuilder().add(runtime);
+        refreshProfiles();
+        LinearLayout options = row(runtime);
         model = new Spinner(this);
         effort = new Spinner(this);
-        options.addView(model, new LinearLayout.LayoutParams(0, dp(44), 3));
-        options.addView(effort, new LinearLayout.LayoutParams(0, dp(44), 2));
+        options.addView(model, new LinearLayout.LayoutParams(0, dp(39), 3));
+        options.addView(effort, new LinearLayout.LayoutParams(0, dp(39), 2));
         setChoices(model, new String[]{"后端默认"});
         setChoices(effort, new String[]{"默认推理"});
         model.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             public void onItemSelected(AdapterView<?> parent, android.view.View view, int position, long id) { efforts(); }
             public void onNothingSelected(AdapterView<?> parent) {}
         });
+        LinearLayout runtimeTools = new HorizontalScrollViewBuilder().add(runtime);
+        button(runtimeTools, "额度", this::statusDetail);
+        button(runtimeTools, "后台报错", this::monitor);
+        button(runtimeTools, "SSH 终端", () -> {
+            if (terminal != null) terminal.close();
+            terminal = new SshTerminal(this);
+            terminal.open();
+        });
 
-        HorizontalScrollViewBuilder profileScroll = new HorizontalScrollViewBuilder();
-        profiles = profileScroll.add(root);
-        refreshProfiles();
+        LinearLayout stage = column();
+        stage.setBackground(look.surface(look.glass, 21));
+        stage.setPadding(dp(9), dp(8), dp(9), dp(7));
+        LinearLayout.LayoutParams stageParams = new LinearLayout.LayoutParams(-1, 0, 1);
+        stageParams.topMargin = dp(8);
+        stageParams.bottomMargin = dp(7);
+        root.addView(stage, stageParams);
+
+        LinearLayout stageHeader = row(stage);
+        stageHeader.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView heading = label(stageHeader, "任务接续", 23);
+        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        heading.setPadding(dp(2), dp(1), 0, dp(5));
+        heading.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        taskStatus = label(stageHeader, "等待连接", 11);
+        taskStatus.setTextColor(look.secondary);
+        taskStatus.setPadding(dp(8), dp(3), dp(8), dp(3));
+        taskStatus.setBackground(look.surface(look.tile, 13));
+
+        warning = label(stage, "", 13);
+        warning.setTextColor(look.dangerText);
+        warning.setBackground(look.surface(look.danger, 12));
+        warning.setPadding(dp(9), dp(6), dp(9), dp(6));
+        warning.setVisibility(TextView.GONE);
 
         history = new ScrollView(this);
+        history.setFillViewport(false);
         LinearLayout content = column();
+        welcome = column();
+        welcome.setPadding(dp(13), dp(12), dp(13), dp(9));
+        welcome.setBackground(look.raised());
+        TextView intro = label(welcome, "让任务继续。", 21);
+        intro.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        TextView help = label(welcome, "连接桥接后查看正在运行的任务、改动和确认请求。", 13);
+        help.setTextColor(look.secondary);
+        primary(button(welcome, "连接工作区", this::connectDialog));
+        content.addView(welcome);
         messages = column();
         cards = column();
         content.addView(messages);
         content.addView(cards);
         history.addView(content);
-        root.addView(history, new LinearLayout.LayoutParams(-1, 0, 1));
+        stage.addView(history, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        suggestions = profileScroll.add(root);
-        LinearLayout composer = row(root);
-        prompt = input("消息、/Skills、@文件");
+        suggestions = new HorizontalScrollViewBuilder().add(stage);
+        LinearLayout composer = row(stage);
+        composer.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        composer.setPadding(dp(4), dp(1), dp(4), dp(1));
+        composer.setBackground(look.surface(look.tile, 15));
+        prompt = input("输入消息 · / 命令 · @ 文件");
+        prompt.setBackgroundColor(0x00000000);
+        prompt.setPadding(dp(6), dp(8), dp(4), dp(8));
         prompt.setMaxLines(4);
         composer.addView(prompt, new LinearLayout.LayoutParams(0, -2, 1));
         send = button(composer, "发送", this::send);
+        primary(send);
         prompt.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             public void onTextChanged(CharSequence s, int start, int before, int count) { suggest(s.toString()); }
             public void afterTextChanged(Editable e) {}
         });
 
+        LinearLayout dock = row(root);
+        dock.setPadding(dp(3), dp(3), dp(3), dp(3));
+        dock.setBackground(look.raised());
+        dockItem(dock, "✦", "对话", () -> history.post(() -> history.fullScroll(ScrollView.FOCUS_DOWN)));
+        dockItem(dock, "▤", "文件", () -> files(false));
+        dockItem(dock, "±", "改动", () -> request("diff", null, result ->
+                viewer("Git Diff", snapshot != null && !snapshot.optString("diff").isEmpty() ?
+                        snapshot.optString("diff") : result.optString("diff", "没有改动"))));
+        dockItem(dock, "◇", "产物", () -> files(true));
+        dockItem(dock, "◷", "定时", () -> request("schedule", null, this::schedule));
+
         client = ErrorMonitor.client;
         send.setEnabled(client != null);
-        if (client == null) connectDialog();
+    }
+
+    private void toggleRuntime() {
+        boolean open = runtime.getVisibility() == TextView.VISIBLE;
+        runtime.setVisibility(open ? TextView.GONE : TextView.VISIBLE);
+    }
+
+    private void dockItem(LinearLayout parent, String glyph, String text, Runnable action) {
+        Button control = button(parent, glyph + "\n" + text, action);
+        control.setContentDescription(text);
+        control.setTextSize(11);
+        control.setGravity(android.view.Gravity.CENTER);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(48), 1);
+        params.setMargins(dp(1), 0, dp(1), 0);
+        control.setLayoutParams(params);
+        if ("对话".equals(text)) look.interactive(control, look.chat, 12);
+    }
+
+    private void primary(Button target) {
+        target.setTextColor(look.onPrimary);
+        look.interactive(target, look.primary, 13);
     }
 
     private void connectDialog() {
@@ -264,7 +345,26 @@ public final class MainActivity extends Activity {
     }
 
     private void updateStatus(JSONObject state) {
-        status.setText(state.optString("mode") + "  ·  " + state.optString("status"));
+        String modeName = switch (state.optString("mode")) {
+            case "mock" -> "离线演示";
+            case "ollama" -> "Ollama · 本机";
+            case "llama" -> "llama.cpp · 本机";
+            case "codex" -> "Codex · 桌面桥";
+            default -> state.optString("mode");
+        };
+        String taskName = switch (state.optString("status")) {
+            case "idle" -> "已连接";
+            case "running" -> "进行中";
+            case "completed" -> "已完成";
+            case "failed" -> "任务报错";
+            case "interrupted" -> "已暂停";
+            default -> state.optString("status");
+        };
+        status.setText(modeName);
+        taskStatus.setText(taskName);
+        boolean failed = "failed".equals(state.optString("status"));
+        taskStatus.setTextColor(failed ? look.dangerText : look.secondary);
+        taskStatus.setBackground(look.surface(failed ? look.danger : look.tile, 13));
         showError(state.optString("error"));
         send.setEnabled(!state.optString("status").equals("running"));
     }
@@ -288,6 +388,7 @@ public final class MainActivity extends Activity {
             label(messages, step.optString("status") + " · " + step.optString("step"), 13);
         }
         JSONArray conversation = array(state, "messages");
+        welcome.setVisibility(TextView.GONE);
         for (int i = 0; i < conversation.length(); i++) {
             JSONObject message = conversation.optJSONObject(i);
             String name = switch (message.optString("type")) {
@@ -301,9 +402,11 @@ public final class MainActivity extends Activity {
             }
             item.setTextIsSelectable(true);
             item.setPadding(dp(10), dp(6), dp(10), dp(8));
-            item.setBackgroundColor(name.equals("你") ? 0xff243d38 : 0xff242c35);
+            item.setBackground(look.surface(name.equals("你") ? look.chat : look.tile, 15));
             LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) item.getLayoutParams();
             params.bottomMargin = dp(6);
+            if (name.equals("你")) params.leftMargin = dp(23);
+            else params.rightMargin = dp(10);
             if (name.equals("助手")) phoneProposal(message.optString("text"));
         }
         if (bottom) history.post(() -> history.fullScroll(ScrollView.FOCUS_DOWN));
@@ -335,6 +438,8 @@ public final class MainActivity extends Activity {
     private void card(JSONObject card) {
         TextView head = label(cards, card.optString("title") + "\n" + card.optString("text"), 14);
         head.setTextIsSelectable(true);
+        head.setPadding(dp(10), dp(8), dp(10), dp(8));
+        head.setBackground(look.surface(look.light, 13));
         Map<String, EditText> inputs = new LinkedHashMap<>();
         if (card.optString("kind").equals("question")) {
             JSONArray questions = array(card, "questions");
@@ -548,42 +653,78 @@ public final class MainActivity extends Activity {
     }
 
     private void statusDetail() {
-        if (snapshot == null) return;
-        StringBuilder result = new StringBuilder("Gemini 池：未连接\nClaude 池：未连接\n");
-        JSONObject stats = snapshot.optJSONObject("limits");
-        if (stats == null) result.append("GPT / Codex：无额度数据\n");
-        else {
-            JSONObject pools = stats.optJSONObject("rateLimitsByLimitId");
-            if (pools != null && pools.length() > 0) {
-                pools.keys().forEachRemaining(key -> quotaLine(result, pools.optJSONObject(key)));
-            } else quotaLine(result, stats.optJSONObject("rateLimits"));
-        }
+        if (snapshot == null) { viewer("额度与上下文", "连接桥接后可查看当前会话的用量。"); return; }
+        LinearLayout dashboard = column();
+        dashboard.setPadding(dp(12), dp(4), dp(12), dp(9));
+        boolean sample = snapshot.optBoolean("demoMetrics") && "mock".equals(snapshot.optString("mode"));
+        if (sample) label(dashboard, "离线演示数据", 12).setTextColor(look.secondary);
         JSONObject usage = snapshot.optJSONObject("usage");
         JSONObject last = usage == null ? null : usage.optJSONObject("last");
         if (last != null) {
+            long used = last.optLong("totalTokens", last.optLong("inputTokens"));
+            long max = usage.optLong("modelContextWindow");
+            usageMeter(dashboard, "上下文", used + (max > 0 ? " / " + max : " Token"),
+                    max > 0 ? (int) Math.min(100, 100.0 * used / max) : -1, "最近一轮");
             long input = last.optLong("inputTokens");
-            result.append("\n最近输入 / 上下文：").append(input).append(" / ")
-                    .append(usage.optString("modelContextWindow", "未知")).append("\n");
             if (last.has("cachedInputTokens") && input > 0) {
-                result.append("缓存输入：").append(100 * last.optLong("cachedInputTokens") / input).append("%");
-            }
+                int rate = (int) (100 * last.optLong("cachedInputTokens") / input);
+                usageMeter(dashboard, "输入缓存", rate + "%", rate, "");
+            } else usageMeter(dashboard, "输入缓存", "无数据", -1, "");
+        } else usageMeter(dashboard, "上下文", "等待数据", -1, "");
+        usageMeter(dashboard, "Gemini", "未连接", -1, "");
+        usageMeter(dashboard, "Claude", "未连接", -1, "");
+        JSONObject limits = snapshot.optJSONObject("limits");
+        if (limits == null) usageMeter(dashboard, "GPT / Codex", "无额度数据", -1, "");
+        else {
+            JSONObject pools = limits.optJSONObject("rateLimitsByLimitId");
+            if (pools != null && pools.length() > 0) pools.keys().forEachRemaining(key -> quotaLine(dashboard, pools.optJSONObject(key)));
+            else quotaLine(dashboard, limits.optJSONObject("rateLimits"));
         }
-        viewer("配额与上下文", result.toString());
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(dashboard);
+        new AlertDialog.Builder(this).setTitle("额度与上下文").setView(scroll)
+                .setPositiveButton("完成", null).show();
     }
 
-    private static void quotaLine(StringBuilder display, JSONObject pool) {
+    private void quotaLine(LinearLayout dashboard, JSONObject pool) {
         if (pool == null) return;
-        display.append(pool.optString("limitName", "Codex")).append("\n");
+        String label = pool.optString("limitName", "Codex");
         for (String key : new String[]{"primary", "secondary"}) {
             JSONObject window = pool.optJSONObject(key);
             if (window == null) continue;
             int used = window.optInt("usedPercent");
-            display.append(window.optString("windowDurationMins", "?")).append(" 分钟 · 已用 ")
-                    .append(used).append("%").append(used >= 90 ? " · 即将耗尽" : "");
-            if (window.optLong("resetsAt") > 0) display.append(" · 重置 ")
-                    .append(java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(window.optLong("resetsAt") * 1000)));
-            display.append("\n");
+            int mins = window.optInt("windowDurationMins");
+            String period = mins == 300 ? "5 小时" : mins == 10080 ? "周窗口" : mins > 0 ? mins + " 分钟" : "";
+            String end = window.optLong("resetsAt") <= 0 ? "" : "重置于 " + java.text.DateFormat.getDateTimeInstance()
+                    .format(new java.util.Date(window.optLong("resetsAt") * 1000));
+            usageMeter(dashboard, period.isEmpty() ? label : label + " · " + period,
+                    "已用 " + used + "%", used, end);
         }
+    }
+
+    private void usageMeter(LinearLayout container, String title, String value, int progress, String detail) {
+        LinearLayout meter = column();
+        meter.setPadding(dp(10), dp(6), dp(10), dp(6));
+        meter.setBackground(look.surface(look.tile, 12));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = dp(6);
+        container.addView(meter, params);
+        LinearLayout heading = row(meter);
+        TextView name = label(heading, title, 13);
+        name.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        name.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        TextView number = label(heading, value, 12);
+        number.setTextColor(progress >= 90 ? look.dangerText : look.secondary);
+        if (progress >= 0) {
+            android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null,
+                    android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(100);
+            bar.setProgress(progress);
+            bar.setProgressTintList(android.content.res.ColorStateList.valueOf(progress >= 90 ? look.dangerText : look.primary));
+            bar.setContentDescription(title + " " + value);
+            meter.addView(bar, new LinearLayout.LayoutParams(-1, dp(12)));
+        }
+        if (!detail.isEmpty()) label(meter, detail, 11).setTextColor(look.secondary);
     }
 
     private JSONObject chosenModel() {
@@ -601,9 +742,9 @@ public final class MainActivity extends Activity {
 
     private void refreshProfiles() {
         profiles.removeAllViews();
-        String[] names = {"Neon", "Hydrogen", "Carbon", "Claude", "GPT"};
+        String[] names = {"霓光", "氢羽", "碳星", "琥珀", "引力"};
         String[] patterns = {"qwen|gemma", "gemini", "llama|mistral|deepseek", "claude", "gpt"};
-        int[] accents = {0xff5de6d1, 0xff8fc9ff, 0xffd2dec9, 0xfff4aa7f, 0xffc5acff};
+        int[] accents = {0xff8463d9, 0xff4f90c8, 0xff448664, 0xffbb6552, 0xff675aac};
         for (int i = 0; i < names.length; i++) {
             int match = -1;
             for (int j = 0; j < availableModels.size(); j++) {
@@ -612,7 +753,8 @@ public final class MainActivity extends Activity {
             int position = match + 1;
             Button profile = button(profiles, names[i], () -> model.setSelection(position));
             profile.setEnabled(position > 0);
-            profile.setTextColor(accents[i]);
+            profile.setTextColor(look.front);
+            profile.setContentDescription(names[i] + (position > 0 ? " 可用" : " 当前后端不可用"));
             profile.setCompoundDrawables(null, new Portrait(i, accents[i], dp(33)), null, null);
         }
     }
@@ -731,14 +873,27 @@ public final class MainActivity extends Activity {
     }
     private TextView label(LinearLayout parent, String value, int size) {
         TextView view = new TextView(this); view.setText(value); view.setTextSize(size);
-        view.setTextColor(Color.WHITE); parent.addView(view); return view;
+        view.setTextColor(look.front); parent.addView(view); return view;
     }
     private EditText input(String hint) {
-        EditText view = new EditText(this); view.setHint(hint); view.setTextSize(15); return view;
+        EditText view = new EditText(this); view.setHint(hint); view.setTextSize(14);
+        view.setTextColor(look.front); view.setHintTextColor(look.secondary); return view;
     }
     private Button button(LinearLayout parent, String label, Runnable action) {
         Button view = new Button(this); view.setText(label); view.setAllCaps(false);
-        view.setOnClickListener(v -> action.run()); parent.addView(view); return view;
+        view.setTextColor(look.front);
+        view.setTextSize(12);
+        view.setMinWidth(0);
+        view.setMinimumWidth(0);
+        view.setMinHeight(dp(38));
+        view.setMinimumHeight(dp(38));
+        view.setPadding(dp(8), dp(4), dp(8), dp(4));
+        look.interactive(view, look.tile, 12);
+        view.setOnClickListener(v -> action.run());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+        params.setMargins(dp(2), dp(2), dp(2), dp(2));
+        parent.addView(view, params);
+        return view;
     }
     private final class HorizontalScrollViewBuilder {
         LinearLayout add(LinearLayout parent) {

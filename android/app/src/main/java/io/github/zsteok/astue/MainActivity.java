@@ -44,6 +44,7 @@ public final class MainActivity extends Activity {
     private Spinner mode, model, effort;
     private Button send;
     private BridgeClient client;
+    private SshTerminal terminal;
     private JSONObject snapshot;
     private JSONArray fileIndex = new JSONArray();
     private String revision = "", selectedSkill = "", selectedArtifact = "";
@@ -86,6 +87,13 @@ public final class MainActivity extends Activity {
                         snapshot.optString("diff") : result.optString("diff", "没有改动"))));
         button(tools, "产物", () -> files(true));
         button(tools, "额度", () -> statusDetail());
+        LinearLayout engineering = row(root);
+        button(engineering, "SSH 终端", () -> {
+            if (terminal != null) terminal.close();
+            terminal = new SshTerminal(this);
+            terminal.open();
+        });
+        button(engineering, "定时任务", () -> request("schedule", null, this::schedule));
 
         LinearLayout options = row(root);
         model = new Spinner(this);
@@ -189,6 +197,7 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         ui.removeCallbacksAndMessages(null);
         requests.shutdownNow();
+        if (terminal != null) terminal.close();
         super.onDestroy();
     }
 
@@ -287,11 +296,15 @@ public final class MainActivity extends Activity {
                 default -> message.optString("type");
             };
             TextView item = label(messages, name + "\n" + message.optString("text"), 15);
+            if (name.equals("助手")) {
+                item.setText(RichText.format("**助手**\n" + message.optString("text")));
+            }
             item.setTextIsSelectable(true);
             item.setPadding(dp(10), dp(6), dp(10), dp(8));
             item.setBackgroundColor(name.equals("你") ? 0xff243d38 : 0xff242c35);
             LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) item.getLayoutParams();
             params.bottomMargin = dp(6);
+            if (name.equals("助手")) phoneProposal(message.optString("text"));
         }
         if (bottom) history.post(() -> history.fullScroll(ScrollView.FOCUS_DOWN));
         JSONArray nextCards = array(state, "cards");
@@ -430,7 +443,11 @@ public final class MainActivity extends Activity {
                 .setItems(entries, (view, index) -> {
                     String child = prefix + entries[index];
                     if (child.endsWith("/")) tree(paths, child);
-                    else request("file?path=" + Uri.encode(child), null, result -> viewer(child, result.optString("text")));
+                    else request("file?path=" + Uri.encode(child), null, result -> {
+                        if (child.toLowerCase(java.util.Locale.ROOT).endsWith(".md")) {
+                            renderViewer(child, RichText.format(result.optString("text")));
+                        } else viewer(child, result.optString("text"));
+                    });
                 }).setNegativeButton("关闭", null);
         if (!prefix.isEmpty()) dialog.setNeutralButton("上一级", (view, which) ->
                 tree(paths, prefix.substring(0, prefix.lastIndexOf('/', prefix.length() - 2) + 1)));
@@ -446,6 +463,12 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == SshTerminal.PICK_KEY) {
+            if (terminal != null && resultCode == RESULT_OK && data != null && data.getData() != null) {
+                terminal.chooseKey(data.getData());
+            }
+            return;
+        }
         if (requestCode != 52 || resultCode != RESULT_OK || client == null || data == null || data.getData() == null) return;
         Uri target = data.getData();
         BridgeClient peer = client;
@@ -594,14 +617,92 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void viewer(String title, String contents) {
+    private void schedule(JSONObject state) {
+        if (!state.optBoolean("enabled")) {
+            viewer("定时任务", "在桥接主机指定 --schedule 状态文件后，即可添加本地任务。");
+            return;
+        }
+        JSONArray jobs = array(state, "jobs");
+        String[] labels = new String[jobs.length()];
+        for (int i = 0; i < labels.length; i++) {
+            JSONObject job = jobs.optJSONObject(i);
+            String next = java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(job.optLong("nextAt")));
+            labels[i] = job.optString("state") + " · " + next + "\n" + job.optString("text");
+        }
+        new AlertDialog.Builder(this).setTitle("定时任务")
+                .setItems(labels, (dialog, index) -> {
+                    JSONObject job = jobs.optJSONObject(index);
+                    new AlertDialog.Builder(this).setTitle("移除任务？").setMessage(job.optString("text"))
+                            .setNegativeButton("取消", null).setPositiveButton("移除", (view, button) -> {
+                                try { request("schedule/remove", new JSONObject().put("id", job.optString("id")), this::schedule); }
+                                catch (Exception error) { showError(error.getMessage()); }
+                            }).show();
+                }).setNegativeButton("关闭", null)
+                .setPositiveButton("添加本地任务", (view, which) -> addSchedule()).show();
+    }
+
+    private void addSchedule() {
+        LinearLayout form = column();
+        EditText text = input("任务说明");
+        EditText delay = input("多少分钟后运行");
+        EditText repeat = input("重复间隔分钟数（0 为一次）");
+        delay.setInputType(InputType.TYPE_CLASS_NUMBER);
+        repeat.setInputType(InputType.TYPE_CLASS_NUMBER);
+        repeat.setText("0");
+        form.addView(text);
+        form.addView(delay);
+        form.addView(repeat);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("添加本地任务").setView(form)
+                .setNegativeButton("取消", null).setPositiveButton("保存", null).create();
+        dialog.setOnShowListener(event -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            try {
+                JSONObject job = new JSONObject().put("text", text.getText().toString())
+                        .put("delayMinutes", Integer.parseInt(delay.getText().toString()))
+                        .put("repeatMinutes", Integer.parseInt(repeat.getText().toString()));
+                dialog.dismiss();
+                request("schedule", job, this::schedule);
+            } catch (Exception error) { delay.setError("请输入有效分钟数"); }
+        }));
+        dialog.show();
+    }
+
+    private void phoneProposal(String text) {
+        java.util.regex.Matcher marker = java.util.regex.Pattern
+                .compile("```astue-action\\s*\\n([\\s\\S]{1,2400}?)\\n```").matcher(text);
+        if (!marker.find()) return;
+        try {
+            JSONObject item = new JSONObject(marker.group(1));
+            String action = item.optString("action");
+            String value = item.optString("text");
+            if (!action.equals("wifi_settings") && !action.equals("share_text")) return;
+            if (action.equals("share_text") && (value.trim().isEmpty() || value.length() > 1200)) return;
+            Button proposal = button(messages, action.equals("wifi_settings") ? "打开 Wi-Fi 设置的提议" : "分享文本的提议", () ->
+                    new AlertDialog.Builder(this).setTitle("执行手机动作？")
+                        .setMessage(action.equals("wifi_settings") ? "打开 Android 的 Wi-Fi 设置页。" : value)
+                        .setNegativeButton("取消", null).setPositiveButton("确认", (view, which) -> {
+                            try {
+                                if (action.equals("wifi_settings")) {
+                                    startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));
+                                } else {
+                                    Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, value);
+                                    startActivity(Intent.createChooser(share, "分享文本"));
+                                }
+                            } catch (Exception error) { showError(error.getMessage()); }
+                        }).show());
+            proposal.setContentDescription("仅在你确认后执行");
+        } catch (Exception ignored) {}
+    }
+
+    private void viewer(String title, String contents) { renderViewer(title, contents); }
+
+    private void renderViewer(String title, CharSequence contents) {
         TextView view = new TextView(this);
         view.setPadding(dp(14), dp(8), dp(14), dp(8));
         view.setMaxLines(25);
         view.setTextIsSelectable(true);
         view.setMovementMethod(new ScrollingMovementMethod());
         view.setTypeface(Typeface.MONOSPACE);
-        view.setText(contents.isEmpty() ? "暂无内容" : contents);
+        view.setText(contents.length() == 0 ? "暂无内容" : contents);
         new AlertDialog.Builder(this).setTitle(title).setView(view).setPositiveButton("关闭", null).show();
     }
 

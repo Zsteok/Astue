@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { pipeline } from "node:stream/promises";
 import { pathToFileURL } from "node:url";
 import { Session } from "./session.mjs";
+import { Schedule } from "./schedule.mjs";
 import * as workspace from "./workspace.mjs";
 
 const asset = (name) => new URL("./desktop/" + name, import.meta.url);
@@ -42,14 +43,17 @@ export async function start(options) {
   const { port = 8765, mode = "mock", transport = "stdio", binary = "codex" } = options;
   const token = options.token;
   if (!/^[!-~]{32,128}$/.test(token ?? "")) throw new Error("请生成 32–128 字符的随机 ASTUE_TOKEN");
-  if (!["mock", "ollama", "codex"].includes(mode)) throw new Error("运行模式无效");
+  if (!["mock", "ollama", "llama", "codex"].includes(mode)) throw new Error("运行模式无效");
   if (!["stdio", "proxy"].includes(transport)) throw new Error("Codex 传输模式无效");
   if (options.threadId && mode !== "codex") throw new Error("仅 Codex 后端可恢复会话");
   const root = await realpath(resolve(options.root ?? "."));
   const artifacts = options.artifacts ? await realpath(resolve(options.artifacts)) : null;
   const session = new Session(mode, root);
+  if (options.schedule && mode === "codex") throw new Error("定时任务只支持无云端费用的后端");
+  const schedule = new Schedule(options.schedule ? resolve(options.schedule) : null, session);
   try {
     await session.connect({ binary, transport, threadId: options.threadId });
+    await schedule.load();
   } catch (error) {
     session.close();
     throw error;
@@ -84,6 +88,7 @@ export async function start(options) {
           }
           return;
         }
+        if (pathname === "/api/schedule") return json(response, 200, schedule.snapshot());
         if (pathname === "/api/files") return json(response, 200, { files: await workspace.files(root) });
         if (pathname === "/api/diff") return json(response, 200, { diff: await workspace.diff(root) });
         if (pathname === "/api/artifacts") {
@@ -114,7 +119,12 @@ export async function start(options) {
       }
       if (request.method === "POST") {
         const data = await body(request);
-        if (pathname === "/api/send") await session.send(data);
+        if (pathname === "/api/schedule") return json(response, 200, await schedule.add(data));
+        if (pathname === "/api/schedule/remove") return json(response, 200, await schedule.remove(data.id));
+        if (pathname === "/api/send") {
+          if (schedule.isRunning()) throw new Error("定时任务正在收尾，请稍候");
+          await session.send(data);
+        }
         else if (pathname === "/api/respond") session.respond(data.id, data.decision, data.answers);
         else if (pathname === "/api/compact") await session.compact();
         else if (pathname === "/api/refresh") await session.refresh();
@@ -136,7 +146,8 @@ export async function start(options) {
     session.close();
     throw error;
   }
-  server.once("close", () => session.close());
+  schedule.start();
+  server.once("close", () => { schedule.stop(); session.close(); });
   return server;
 }
 
@@ -144,7 +155,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { values } = parseArgs({ options: {
     root: { type: "string" }, port: { type: "string", default: "8765" },
     mode: { type: "string", default: "mock" }, artifacts: { type: "string" },
-    transport: { type: "string" }, thread: { type: "string" }, codex: { type: "string" },
+    transport: { type: "string" }, schedule: { type: "string" }, thread: { type: "string" }, codex: { type: "string" },
   } });
   const server = await start({ ...values, port: Number(values.port), token: process.env.ASTUE_TOKEN,
     binary: values.codex, threadId: values.thread });

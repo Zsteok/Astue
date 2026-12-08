@@ -252,3 +252,51 @@ async function monitor() {
   setTimeout(monitor, 1200);
 }
 void monitor();
+
+async function showSchedule() {
+  const panel = find("workspace");
+  try {
+    const schedule = await api("schedule");
+    panel.replaceChildren();
+    if (!schedule.enabled) {
+      panel.append(element("p", "桥接主机启用本地定时任务后可添加。"));
+      return;
+    }
+    const form = element("form", "");
+    const input = (label, type, value) => {
+      const field = element("label", label);
+      const control = element("input", "");
+      control.type = type;
+      control.value = value;
+      control.required = true;
+      field.append(control);
+      form.append(field);
+      return control;
+    };
+    const text = input("提示词", "text", "");
+    const delay = input("延迟（分钟）", "number", "1");
+    const repeat = input("重复间隔（分钟，0 为一次）", "number", "0");
+    form.append(element("button", "保存定时任务"));
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      try {
+        await api("schedule", { text: text.value, delayMinutes: Number(delay.value), repeatMinutes: Number(repeat.value) });
+        await showSchedule();
+      } catch (error) { alert(error.message); }
+    };
+    panel.append(form);
+    for (const job of schedule.jobs) {
+      const row = element("article", "");
+      row.append(element("p", job.state + " · " + new Date(job.nextAt).toLocaleString()), element("p", job.text));
+      const remove = element("button", "移除");
+      remove.disabled = job.state === "running";
+      remove.onclick = async () => {
+        try { await api("schedule/remove", { id: job.id }); await showSchedule(); }
+        catch (error) { alert(error.message); }
+      };
+      row.append(remove);
+      panel.append(row);
+    }
+  } catch (error) { alert(error.message); }
+}
+find("schedule").onclick = showSchedule;

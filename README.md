@@ -11,7 +11,7 @@ Astue 是免费开源的电脑至手机接续工具。Windows 上的 Astue 工�
 ```powershell
 Set-Location 'G:\Aoutputs\AgentFoundry'
 node --version
-node --test bridge/bridge.test.mjs
+node --test bridge/bridge.test.mjs bridge/local.test.mjs
 # 在密码管理器生成至少 32 个随机 ASCII 字符。脚本将提示输入，不回显。
 .\scripts\start-bridge.ps1 -Mode mock
 ```
@@ -33,7 +33,7 @@ node --test bridge/bridge.test.mjs
 |---|---|---|
 | 电脑上的免费本地模型 | Windows 已启动 Ollama，且 `ollama pull qwen3:4b` 已完成 | `.\scripts\start-bridge.ps1 -Mode ollama`。模型由 `/api/tags` 实际返回 |
 | 电脑上的 Codex 任务 | 已安装并登录 Codex CLI，用工程交互卡、改动和摘要 | `.\scripts\start-bridge.ps1 -Mode codex`。使用工作区写入和按请求批准 |
-| 手机本机 PRoot | Android 上已经在 PRoot/Termux 安装 Node.js 22+，并放置该仓库 | 在手机执行 `node bridge/server.mjs --mode mock`。若手机**有可用的本地 Ollama 兼容服务**，可改用 `--mode ollama`，需实测设备规格，不随 APK 安装推理运行时 |
+| 手机本机 PRoot | Android 上已经在 PRoot/Termux 安装 Node.js 22+，并放置该仓库 | 在手机执行 `node bridge/server.mjs --mode mock`。手机运行 llama.cpp 后可用 `--mode llama`，运行本机 Ollama 后可用 `--mode ollama`。模型和运行时单独安装，见下方 |
 | SSH 转发 | 已有授权连接的 SSH 主机 | 从手机的 SSH 客户端执行 `ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8765:127.0.0.1:8765 用户@主机`，手机填 `http://127.0.0.1:8765`。只使用已经验证过的 SSH 主机密钥 |
 
 `ollama` 模式固定本机回环、最多带入最近 10 条历史并使用 4K 上下文。默认 `mock`，选择 Ollama 不会转云。Codex 模式可以从后端提供的模型和推理档位中选择，并使用 `/compact`。Neon、Hydrogen、Carbon、Claude、GPT 是模型角色入口，对应模型只有在当前后端实际返回时才激活。Gemini 和 Claude 池尚未接入，本版只读 Codex 返回的实际窗口、用量、缓存和上下文数据。
@@ -46,7 +46,50 @@ Astue 的桌面工作台与手机对接的是同一桥接会话。可用 `-Threa
 - 输入 `/` 查询已加载的 Skills 与已安装插件。选中的 Skill 按结构化输入提交，插件列表用于查看可用能力。
 - 启动时可指定一个专用产物目录，例如 `-Artifacts G:\Aoutputs\AstueShare`（先建立目录）。只把你想给同一私有网络上的已配对手机看的产物放进去。手机客户端可保存支持的图像、文档、音视频及 APK，内置常见图片预览和带进度条的音频播放，其余类型可请求系统应用打开。
 - 桥接令牌能读取共享会话和项目文件，并可批准当前任务请求。将它保存在密码管理器，分享范围限定在你控制的设备。令牌不会写入仓库或网址。选择交互卡片前先核对请求。
-- 此版的文件和代码预览为文本视图。待接入功能包括双池真实供应商数据、APK 内置 PRoot/推理运行时、内置终端与定时任务、手机 AI 控制，以及全格式富媒体渲染。
+- 原生界面支持常见 Markdown 和简单公式符号，复杂 TeX、部分音视频编码及 Office 内嵌渲染由系统兼容应用处理。仅 Codex 额度是自动读取的真实账号数据。Gemini 的 API 项目限额和 Claude 的组织用量服务与个人订阅窗口不同，应用中保留真实来源说明。
+
+## 本机推理、终端、定时任务和手机动作
+
+### 关掉电脑后在 Android 上运行模型
+
+用 Android 上可信发行渠道的 Termux。可以在 Termux 原生环境安装工具，或在已配置的 ARM64 PRoot Linux 发行版中使用对应的 Node.js 22+ 和 llama.cpp。本项目 APK 可访问 Android 本机的回环服务。先准备与手机 RAM 匹配的 GGUF 小模型，建议从约 0.5B–1.5B 的量化版开始。依实际许可获取模型。
+
+如果你已有 llama.cpp 的 `llama-server` 程序，启动方式如下：
+
+```bash
+llama-server --host 127.0.0.1 --port 8080 -m "$HOME/models/model.gguf" -c 2048 -t 4
+```
+
+在同一手机的另一个 Termux / PRoot 终端进入仓库并运行：
+
+```bash
+cd ~/Astue
+read -r -s -p 'Astue token: ' ASTUE_TOKEN && printf '\n'
+export ASTUE_TOKEN
+node bridge/server.mjs --mode llama --root . --schedule "$HOME/.local/state/astue/phone-jobs.json"
+```
+
+在 Astue 选择「本机 PRoot」，输入 `http://127.0.0.1:8765`。先在飞行模式下发一条简短文本确认，不需要网络模型。跑大型 GGUF 或长上下文可能被 Android 杀掉，先降低上下文和线程以及试较小模型。桥接会从实际后端流式读取结果。手机本地模式使用独立会话。
+
+[llama.cpp server](https://github.com/ggml-org/llama.cpp/tree/master/tools/server) · [Termux](https://github.com/termux/termux-app)
+
+### SSH 终端
+
+打开 App 内「SSH 终端」，输入有权管理的主机、端口和用户。先在主机控制台取得并核对 SSH **主机公钥**。Linux 例如 `cat /etc/ssh/ssh_host_ecdsa_key.pub`，Windows OpenSSH 例如 `Get-Content "$env:ProgramData\ssh\ssh_host_ecdsa_key.pub"`。粘贴公钥类型和 Base64 两段，省略注释。建议使用非管理员专用账号与 SSH 私钥，密码仅在主机已经允许密码登录时使用。客户端严格验证主机公钥，不存留账号口令。终端为轻量文本 PTY，提供 Enter、Ctrl+C 和 Tab，面向命令输出和日常操作。
+
+### 本地定时任务
+
+Windows 启动时使用：
+
+```powershell
+.\scripts\start-bridge.ps1 -Mode ollama -ScheduleFile "$env:LOCALAPPDATA\Astue\jobs.json"
+```
+
+桌面和 Android 的「定时」菜单可以添加一次性或重复任务。主机必须运行。任务文件在你的主机上保存提示词和计划状态，每个桥接进程用独立状态文件。关机错过的多个重复周期合并为一次。若正在执行时主机退出，任务标为未知，由你决定是否重建。为避免自动产生费用，定时功能仅限 mock、Ollama 或 llama.cpp。
+
+### 经确认的手机动作
+
+模型可在回答中给出 `astue-action` 围栏 JSON。Android 将它显示为提议，你明确确认才会打开系统 Wi‑Fi 设置，或弹出系统文本分享面板。支持的 JSON 为 `{"action":"wifi_settings"}` 或 `{"action":"share_text","text":"要分享的内容"}`。没有无障碍权限、自动点屏或静默发送。
 
 ## 许可证与旧版本
 

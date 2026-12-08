@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { Codex } from "./codex.mjs";
+import { listLocal, streamLocal } from "./local-engine.mjs";
 
 const approvals = new Set([
   "item/commandExecution/requestApproval", "item/fileChange/requestApproval", "item/tool/requestUserInput",
@@ -57,9 +58,8 @@ export class Session {
 
   async connect(options) {
     if (this.mode === "mock") return;
-    if (this.mode === "ollama") {
-      const result = await ollama("/api/tags");
-      this.models = result.models.map((model) => ({ id: model.name, label: model.name, effort: [] }));
+    if (this.mode === "ollama" || this.mode === "llama") {
+      this.models = await listLocal(this.mode);
       this.touch();
       return;
     }
@@ -167,6 +167,11 @@ export class Session {
       this.record(params.item);
     } else if (method === "item/agentMessage/delta" || method === "item/plan/delta") {
       this.record({ id: params.itemId, type: method.split("/")[1] }, params.delta);
+    } else if (method === "item/commandExecution/outputDelta") {
+      const entry = this.messages.find((item) => item.id === params.itemId);
+      if (entry && params.delta) {
+        entry.text = (entry.text + "\n" + params.delta).slice(-10000);
+      }
     } else if (method === "turn/plan/updated") {
       this.plan = params.plan ?? [];
     } else if (method === "turn/diff/updated") {
@@ -251,14 +256,14 @@ export class Session {
   async local(text, model) {
     if (!this.models.length) throw new Error("请先用 Ollama 下载本地模型");
     const messages = [...this.#history.slice(-10), { role: "user", content: text }];
-    const result = await ollama("/api/chat", {
-      model: model || this.models[0].id, messages, stream: false, keep_alive: "2m",
-      options: { num_ctx: 4096, num_predict: 384 },
+    const item = { id: randomUUID(), type: "agentMessage" };
+    let answer = "";
+    const last = await streamLocal(this.mode, model || this.models[0].id, messages, (delta) => {
+      answer = (answer + delta).slice(-10000);
+      this.record(item, delta);
     }, this.#abort.signal);
-    this.#history = [...messages, { role: "assistant", content: result.message.content }];
-    this.record({ id: randomUUID(), type: "agentMessage" }, result.message.content);
-    this.usage = { last: { inputTokens: result.prompt_eval_count, outputTokens: result.eval_count },
-      modelContextWindow: 4096 };
+    this.#history = [...messages, { role: "assistant", content: answer }];
+    this.usage = { last, modelContextWindow: this.mode === "ollama" ? 4096 : null };
     this.status = "completed";
     this.touch();
   }
@@ -273,14 +278,4 @@ export class Session {
     this.#abort?.abort();
     this.#rpc?.close();
   }
-}
-
-async function ollama(path, payload, signal) {
-  const response = await fetch("http://127.0.0.1:11434" + path, {
-    ...(payload ? { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload) } : {}),
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(90000)]) : AbortSignal.timeout(8000),
-  });
-  if (!response.ok) throw new Error("Ollama HTTP " + response.status);
-  return response.json();
 }

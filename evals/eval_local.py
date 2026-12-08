@@ -6,6 +6,7 @@
     python eval_local.py --cases zh-eval-cases.json [--base-url http://127.0.0.1:8000]
     python eval_local.py --cases zh-eval-cases.json --export-prompts
     python eval_local.py --cases zh-eval-cases.json --answers zh-eval-answers.json
+    python eval_local.py --cases zh-eval-cases.json --report zh-eval-report-local.json
 
 导出仅包含样例编号和题目。离线答案为以样例编号作键、回答字符串作值的 JSON 对象。
 导出和离线判分无需令牌，不发送 HTTP 请求。
@@ -32,6 +33,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import http.client
 import json
 import os
@@ -41,6 +43,7 @@ import sys
 import time
 import uuid
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 # ---------------------------------------------------------------- 常量
@@ -436,10 +439,8 @@ class LocalClient:
         if not isinstance(data, dict) or data.get("status") != "ok":
             raise SetupError('健康检查失败：响应不是 {"status": "ok"}')
 
-    def post_task(self, payload: dict) -> Tuple[int, bytes, float]:
-        started = time.perf_counter()
-        status, raw = self._send("POST", "/tasks", payload, REQUEST_TIMEOUT)
-        return status, raw, time.perf_counter() - started
+    def post_task(self, payload: dict) -> Tuple[int, bytes]:
+        return self._send("POST", "/tasks", payload, REQUEST_TIMEOUT)
 
 
 # ---------------------------------------------------------------- 判定
@@ -635,7 +636,12 @@ class CaseResult:
     verdict: str = "fail"          # pass / fail / manual
     detail: str = ""
     answer: Optional[str] = None
-    elapsed: float = 0.0
+    elapsed: Optional[float] = None
+    http_status: Optional[int] = None
+    route: Optional[str] = None
+    model: Optional[str] = None
+    input_tokens: Optional[int] = None
+    output_tokens: Optional[int] = None
     judging: dict = field(default_factory=dict)
 
 
@@ -649,7 +655,11 @@ def score_answer(result: CaseResult, answer: str) -> CaseResult:
     return result
 
 
-def run_case(client: LocalClient, case: dict, printer: Printer) -> CaseResult:
+def reported_tokens(value: Any) -> Optional[int]:
+    return value if type(value) is int and value >= 0 else None
+
+
+def run_case(client: LocalClient, case: dict) -> CaseResult:
     request_id = str(uuid.uuid4())
     result = CaseResult(case_id=case["id"], case_type=case["type"], request_id=request_id, judging=case["judging"])
     payload = {
@@ -658,12 +668,15 @@ def run_case(client: LocalClient, case: dict, printer: Printer) -> CaseResult:
         "text": case["prompt"],
         "allow_cloud": False,
     }
+    started = time.perf_counter()
     try:
-        status, raw, elapsed = client.post_task(payload)
+        status, raw = client.post_task(payload)
     except TransportError as exc:
         result.detail = f"请求失败：{exc}"
         return result
-    result.elapsed = elapsed
+    finally:
+        result.elapsed = time.perf_counter() - started
+    result.http_status = status
 
     if 300 <= status < 400:
         result.detail = f"请求失败：服务返回 HTTP {status} 重定向，按约定不跟随重定向。"
@@ -698,6 +711,12 @@ def run_case(client: LocalClient, case: dict, printer: Printer) -> CaseResult:
         result.detail = "请求失败：" + "；".join(problems) + "。"
         return result
 
+    result.route = data["route"]
+    model = data.get("model")
+    if isinstance(model, str) and model.strip():
+        result.model = model.strip()
+    result.input_tokens = reported_tokens(data.get("input_tokens"))
+    result.output_tokens = reported_tokens(data.get("output_tokens"))
     return score_answer(result, answer)
 
 
@@ -767,6 +786,42 @@ def summarize(printer: Printer, results: Sequence[CaseResult]) -> int:
     return EXIT_OK
 
 
+def finish_run(printer: Printer, cases: Sequence[dict], results: Sequence[CaseResult],
+               report_path: Optional[Path], mode: str) -> int:
+    exit_code = summarize(printer, results)
+    if report_path is None:
+        return exit_code
+
+    case_data = json.dumps(cases, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    report = {
+        "mode": mode,
+        "case_set_sha256": hashlib.sha256(case_data.encode("utf-8")).hexdigest(),
+        "results": [
+            {
+                "case_id": printer.scrub(item.case_id),
+                "case_type": item.case_type,
+                "verdict": item.verdict,
+                "request_id": item.request_id or None,
+                "http_status": item.http_status,
+                "route": item.route,
+                "model": printer.scrub(item.model) if item.model else None,
+                "elapsed_ms": round(item.elapsed * 1000, 3) if item.elapsed is not None else None,
+                "input_tokens": item.input_tokens,
+                "output_tokens": item.output_tokens,
+            }
+            for item in results
+        ],
+    }
+    try:
+        with report_path.open("x", encoding="utf-8", newline="\n") as file:
+            file.write(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+    except OSError as exc:
+        printer.err(f"保存报告失败，退出码 2。{exc}")
+        return EXIT_SETUP
+    printer.out(f"评测报告已保存到 {report_path}")
+    return exit_code
+
+
 # ---------------------------------------------------------------- 入口
 
 
@@ -782,6 +837,7 @@ def build_parser() -> argparse.ArgumentParser:
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--export-prompts", action="store_true", help="仅把样例编号和题目以 JSON 写到标准输出")
     modes.add_argument("--answers", help="读取答案 JSON 并在本机离线判分")
+    parser.add_argument("--report", type=Path, help="将结果指标保存到新的 UTF-8 JSON 文件")
     return parser
 
 
@@ -804,11 +860,17 @@ def run_offline(args: argparse.Namespace) -> int:
         score_answer(result, answers[case["id"]])
         print_case(printer, index, len(cases), case, result)
         results.append(result)
-    return summarize(printer, results)
+    return finish_run(printer, cases, results, args.report, "offline")
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.report is not None:
+        if args.export_prompts:
+            parser.error("--report 仅适用于本机接口评测或 --answers。")
+        if args.report.exists() or not args.report.parent.is_dir():
+            parser.error("--report 的输出目录必须存在，文件必须为新文件。")
     if args.export_prompts or args.answers is not None:
         return run_offline(args)
     token = os.environ.get(TOKEN_ENV, "").strip()
@@ -861,11 +923,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     results: List[CaseResult] = []
     for index, case in enumerate(cases, 1):
-        result = run_case(client, case, printer)
+        result = run_case(client, case)
         print_case(printer, index, len(cases), case, result)
         results.append(result)
 
-    return summarize(printer, results)
+    return finish_run(printer, cases, results, args.report, "local")
 
 
 if __name__ == "__main__":

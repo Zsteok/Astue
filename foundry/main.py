@@ -66,7 +66,7 @@ async def local(text):
         })
         response.raise_for_status()
         result = response.json()
-        return result["response"], result.get("prompt_eval_count"), result.get("eval_count")
+        return result["response"], result.get("prompt_eval_count"), result.get("eval_count"), result.get("model")
 
 
 async def cloud(text, key):
@@ -118,10 +118,11 @@ async def tasks(task: Task, authorization: str = Header(default="")):
             raise HTTPException(409, "Request ID already accepted") from None
         except ledger.BudgetExceeded:
             raise HTTPException(429, "UTC cloud call quota exhausted") from None
+        model = None
         try:
             async with asyncio.timeout(95):
                 if task.mode == "local":
-                    answer, input_tokens, output_tokens = await local(task.text)
+                    answer, input_tokens, output_tokens, model = await local(task.text)
                 elif task.mode == "cloud":
                     answer, input_tokens, output_tokens = await cloud(task.text, key)
                 else:
@@ -133,8 +134,11 @@ async def tasks(task: Task, authorization: str = Header(default="")):
             ledger.finish(path, request_id, "unknown")
             raise HTTPException(502, "Provider call failed; check configuration and usage") from None
         ledger.finish(path, request_id, "ok", input_tokens, output_tokens)
-    return {"request_id": request_id, "route": task.mode, "answer": answer,
-            "input_tokens": input_tokens, "output_tokens": output_tokens}
+    result = {"request_id": request_id, "route": task.mode, "answer": answer,
+              "input_tokens": input_tokens, "output_tokens": output_tokens}
+    if isinstance(model, str) and model.strip():
+        result["model"] = model
+    return result
 
 
 @app.get("/tasks/{request_id}", response_model=TaskStatus)
@@ -145,4 +149,3 @@ def get_task_status(request_id: UUID, response: Response, authorization: str = H
         raise HTTPException(404, "Request ID not found in this ledger", headers={"Cache-Control": "no-store"})
     response.headers["Cache-Control"] = "no-store"
     return entry
-

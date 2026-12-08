@@ -41,8 +41,12 @@ $request = & $py -m foundry.handoff prepare ..\task-input.txt --shareable --out-
 
 ```powershell
 & $py .\evals\eval_local.py --cases .\evals\zh-eval-cases.json --export-prompts
-& $py .\evals\eval_local.py --cases .\evals\zh-eval-cases.json --answers .\zh-eval-answers.json
+& $py .\evals\eval_local.py --cases .\evals\zh-eval-cases.json --answers ..\zh-eval-answers.json --report ..\zh-eval-report-offline.json
+# 本机服务已启用 local 路由，并已设置 AF_API_TOKEN 后运行。
+& $py .\evals\eval_local.py --cases .\evals\zh-eval-cases.json --report ..\zh-eval-report-local.json
 ```
+
+`--report` 可选，输出目录须已存在，并使用新文件名。报告记录题集 SHA-256、逐题判定、请求编号、HTTP 状态、路由、本机模型标识、客户端耗时和 Token 用量。缺失的指标用 `null` 表示，离线判分只填写题目和判定字段。报告只含指标，便于复核时与题目及原始答卷对应。
 
 ## 许可证
 

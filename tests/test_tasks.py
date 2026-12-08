@@ -80,6 +80,27 @@ def test_local_disable(client):
     assert client.post("/tasks", json=task("local"), headers=HEADERS).status_code == 503
 
 
+def test_local_returns_model_and_usage_reported_by_ollama(client, monkeypatch):
+    monkeypatch.setenv("AF_LOCAL_ENABLED", "1")
+    monkeypatch.setenv("AF_LOCAL_MODEL", "configured:tag")
+    async_client = httpx.AsyncClient
+
+    def provider(request):
+        assert request.url == "http://127.0.0.1:11434/api/generate"
+        assert json.loads(request.content)["model"] == "configured:tag"
+        return httpx.Response(200, json={"response": "回答", "model": "served:tag",
+                                         "prompt_eval_count": 10, "eval_count": 0})
+
+    monkeypatch.setattr(main.httpx, "AsyncClient", lambda **kwargs: async_client(
+        transport=httpx.MockTransport(provider), **kwargs
+    ))
+    response = client.post("/tasks", json=task("local"), headers=HEADERS)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["model"] == "served:tag"
+    assert (data["input_tokens"], data["output_tokens"]) == (10, 0)
+
+
 def test_local_error_never_calls_cloud(client, monkeypatch):
     monkeypatch.setenv("AF_LOCAL_ENABLED", "1")
 

@@ -173,7 +173,9 @@ Invoke-FoundryTask 'mock' '用于验收的合成资料'
 &amp; $py -m compileall -q foundry
 &amp; $py -c &quot;import os,sqlite3,pathlib; p=pathlib.Path(os.environ['LOCALAPPDATA'])/'AgentFoundry/state/ledger.sqlite3'; c=sqlite3.connect(p.resolve().as_uri()+'?mode=ro',uri=True); print(*c.execute('SELECT at,route,status,input_tokens,output_tokens FROM calls ORDER BY at DESC LIMIT 10'),sep=chr(10))&quot;</code></pre></figure>
 <p>自动化覆盖健康接口、Bearer 鉴权、重复 UUID、云端授权、禁用本地、Ollama 异常不会转云、模拟供应商用量、日配额、数据库快照和 SDK 出站请求参数。第一次请求工作成功后数据库才存在。账本由 SQLite 的原子事务先登记，再调用供应商。失败和未知也占已登记的云次数，UTC 按日与月计。服务限制单进程单并发，VPS 保持一个副本。备份恢复点之后的操作需要从供应商账单或 Git 历史核查。</p>
-<p>建议留 20 条合成中文验收样例，记录目标答案、可接受偏差、路由、模型 ID、延迟和 Token。候选改动需通过本地、云端和换机示例。后续如需后台工作，先加持久化任务表、独立 worker、限额和显式幂等键，再考虑基于需求增加调度。涉及发送、写外部系统或修改文件的工具应先接人工确认，并限定允许的资源范围。</p></section>
+<p>用仓库的 20 条合成中文样例记录目标答案、可接受偏差、路由、模型标识、延迟和 Token。本机服务已启用 local 路由并设置 AF_API_TOKEN 后，从项目根目录运行以下命令，使用新文件名保存报告。评估已有答卷时，加上 <code>--answers ..\zh-eval-answers.json</code> 并另取文件名，路由和用量等实测字段会留空。摘要和改写仍按题目的复核标准判定。</p>
+<figure><figcaption>PowerShell</figcaption><pre><code>&amp; $py .\evals\eval_local.py --cases .\evals\zh-eval-cases.json --report ..\zh-eval-report-local.json</code></pre></figure>
+<p>候选改动需通过本地、云端和换机示例。后续如需后台工作，先加持久化任务表、独立 worker、限额和显式幂等键，再考虑基于需求增加调度。涉及发送、写外部系统或修改文件的工具应先接人工确认，并限定允许的资源范围。</p></section>
 <section id="docker"><h2>08　WSL2 与 Windows Docker 验收</h2><p>在支持的 Windows 11 和 BIOS 虚拟化环境上，以管理员 PowerShell 安装 WSL2。Docker Desktop 当前 Windows WSL 后端文档要求 WSL 至少 2.1.5，优先更新至当前受支持版本。WSL / Docker 虚拟磁盘保留在主机内部盘。安装前检查 Docker Desktop 的使用许可。<a href="https://learn.microsoft.com/en-us/windows/wsl/install">WSL 安装</a>、<a href="https://docs.docker.com/desktop/setup/install/windows-install/">Docker Desktop Windows</a></p>
 <figure><figcaption>PowerShell</figcaption><pre><code>wsl --install -d Ubuntu-24.04
 # 若提示重启，先重启再运行以下命令

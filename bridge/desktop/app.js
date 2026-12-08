@@ -1,3 +1,5 @@
+import { languages, setLocale, t } from "./locale.js";
+
 const byId = (id) => document.getElementById(id);
 const svg = "http://www.w3.org/2000/svg";
 const connection = byId("connection");
@@ -52,7 +54,7 @@ function button(text, glyph, action, classes = "button") {
   const control = node("button", "", classes);
   control.type = "button";
   if (glyph) control.append(icon(glyph));
-  control.append(document.createTextNode(text));
+  control.append(document.createTextNode(t(text)));
   control.onclick = action;
   return control;
 }
@@ -66,7 +68,7 @@ function connectDialog() {
   if (!byId("connection-dialog").open) byId("connection-dialog").showModal();
 }
 function setConnection(text, value) {
-  connection.querySelector("span").textContent = text;
+  connection.querySelector("span").textContent = t(text);
   connection.dataset.state = value;
 }
 async function request(path, data, tag) {
@@ -90,7 +92,7 @@ function effect() {
   const model = state?.models.find((entry) => entry.id === byId("models").value);
   const control = byId("effort");
   const previous = control.value;
-  control.replaceChildren(new Option("默认", ""), ...(model?.effort ?? []).map((name) => new Option(name, name)));
+  control.replaceChildren(new Option(t("默认"), ""), ...(model?.effort ?? []).map((name) => new Option(name, name)));
   if ([...control.options].some((option) => option.value === previous)) control.value = previous;
 }
 function modelPanel(models) {
@@ -99,7 +101,7 @@ function modelPanel(models) {
   profileSignature = signature;
   const control = byId("models");
   const old = control.value;
-  control.replaceChildren(new Option("后端默认", ""), ...models.map((m) => new Option(m.label, m.id)));
+  control.replaceChildren(new Option(t("后端默认"), ""), ...models.map((m) => new Option(m.label, m.id)));
   if (models.some((m) => m.id === old)) control.value = old;
   effect();
   refreshRoster();
@@ -107,17 +109,17 @@ function modelPanel(models) {
 function meter(label, value, percentage, detail) {
   const box = node("div", "", "meter");
   const line = node("div", "", "meter-head");
-  line.append(node("strong", label), node("span", value));
+  line.append(node("strong", t(label)), node("span", t(value)));
   box.append(line);
   if (Number.isFinite(percentage)) {
     const progress = node("progress");
     progress.max = 100;
     progress.value = Math.max(0, Math.min(100, percentage));
-    progress.setAttribute("aria-label", label + "占用");
+    progress.setAttribute("aria-label", t(label));
     box.dataset.warn = percentage >= 90;
     box.append(progress);
   }
-  if (detail) box.append(node("p", detail));
+  if (detail) box.append(node("p", t(detail)));
   return box;
 }
 function quota(s) {
@@ -165,7 +167,7 @@ function messageNode(message) {
   glyph.append(icon(role[1]));
   const body = node("div", "", "message-body");
   const header = node("div", "", "message-meta");
-  header.append(node("b", role[0]));
+  header.append(node("b", t(role[0])));
   if (message.type === "agentMessage") {
     glyph.replaceChildren(portrait(activeRole));
     glyph.classList.add("message-portrait");
@@ -218,7 +220,7 @@ function cardNode(card) {
   for (const question of card.questions) {
     const label = node("label", question.question);
     const control = node(question.options?.length ? "select" : "input");
-    if (question.options?.length) control.replaceChildren(new Option("请选择", ""),
+    if (question.options?.length) control.replaceChildren(new Option(t("请选择"), ""),
       ...question.options.map((option) => new Option(option.label + " · " + option.description, option.label)));
     label.append(control);
     row.append(label);
@@ -244,17 +246,17 @@ function acceptState(next) {
   state = next;
   const mode = backends[next.mode] ?? next.mode;
   setConnection(mode, next.status === "failed" ? "failed" : "online");
-  byId("workspace-mode").textContent = mode;
-  byId("privacy-title").textContent = next.mode === "codex" ? "Codex 账号与额度" : "本机运行";
-  byId("privacy-text").textContent = next.mode === "mock" ? "演示无需模型与 API 密钥" :
-    next.mode === "codex" ? "用量随现有账号结算" : "使用回环上的本机模型";
+  byId("workspace-mode").textContent = t(mode);
+  byId("privacy-title").textContent = t(next.mode === "codex" ? "Codex 账号与额度" : "本机运行");
+  byId("privacy-text").textContent = t(next.mode === "mock" ? "演示无需模型与 API 密钥" :
+    next.mode === "codex" ? "用量随现有账号结算" : "使用回环上的本机模型");
   byId("view-state").dataset.state = next.status;
-  byId("view-state").textContent = states[next.status] ?? next.status;
+  byId("view-state").textContent = t(states[next.status] ?? next.status);
   byId("view-state").hidden = active !== "chat";
   byId("sendButton").disabled = next.status === "running";
   byId("welcome").hidden = next.messages.length > 0 || next.cards.length > 0;
   byId("welcome-connect").hidden = true;
-  if (!byId("welcome").hidden) byId("welcome").querySelector("p").textContent = "工作区已连接，可以输入任务或从左侧打开文件与产物。";
+  if (!byId("welcome").hidden) byId("welcome").querySelector("p").textContent = t("工作区已连接，可以输入任务或从左侧打开文件与产物。");
   if (next.error || old?.error) notice(next.error ?? "");
   const scrolling = byId("chat-scroll");
   const nearBottom = scrolling.scrollHeight - scrolling.scrollTop - scrolling.clientHeight < 65;
@@ -343,11 +345,11 @@ byId("model-sheet").onclick = openRoles;
 byId("refresh").onclick = () => token ? perform("refresh", {}) : connectDialog();
 function syncOverview() {
   const connected = Boolean(state && online);
-  byId("overview-mode").textContent = connected ? backends[state.mode] ?? state.mode : "桥接待连接";
-  byId("overview-continue").textContent = connected ? "打开当前对话" : "连接工作区";
-  byId("overview-description").textContent = connected
+  byId("overview-mode").textContent = t(connected ? backends[state.mode] ?? state.mode : "桥接待连接");
+  byId("overview-continue").textContent = t(connected ? "打开当前对话" : "连接工作区");
+  byId("overview-description").textContent = t(connected
     ? "查看当前会话的步骤、修改和确认请求，或打开共享的工作区文件。"
-    : "连接你自己的电脑或本机后端，查看改动、运行状态和待处理的确认。";
+    : "连接你自己的电脑或本机后端，查看改动、运行状态和待处理的确认。");
 }
 byId("overview-trigger").onclick = (event) => { event.preventDefault(); chooseView("overview"); };
 byId("overview-rail").onclick = () => chooseView("overview");
@@ -359,36 +361,78 @@ for (const link of document.querySelectorAll("[data-overview-view]")) {
 const desktopMaterial = document.documentElement;
 const wideScreen = matchMedia("(min-width:851px)");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const settings = { theme: "petal", glass: "clear" };
-try {
-  if (localStorage.getItem("astue-theme") === "mint") settings.theme = "mint";
-  settings.glass = localStorage.getItem("astue-glass") ?? "clear";
-} catch {}
+const darkPreference = matchMedia("(prefers-color-scheme: dark)");
+const settings = { mode: "system", theme: "petal", glass: "clear", language: "system" };
+const choices = { mode: ["light", "dark", "system"], theme: ["petal", "mint"], glass: ["clear", "frost"],
+  language: languages.map(([id]) => id) };
+for (const [type, values] of Object.entries(choices)) {
+  try {
+    const saved = localStorage.getItem("astue-" + type);
+    if (values.includes(saved)) settings[type] = saved;
+  } catch {}
+}
+function remember(type, value) {
+  settings[type] = value;
+  try { localStorage.setItem("astue-" + type, value); } catch {}
+}
+const languageChoice = byId("ui-language");
+function updateLocale() {
+  setLocale(settings.language);
+  languageChoice.replaceChildren(...languages.map(([id, name]) => new Option(t(name), id)));
+  languageChoice.value = settings.language;
+}
+updateLocale();
+function applyLanguage() {
+  updateLocale();
+  inspector(desktopMaterial.dataset.inspector === "open");
+  syncOverview();
+  profileSignature = "";
+  if (state) {
+    const current = state;
+    const position = byId("chat-scroll").scrollTop;
+    state = null;
+    revision = "";
+    byId("messages").replaceChildren();
+    acceptState(current);
+    byId("chat-scroll").scrollTop = position;
+  } else {
+    modelPanel([]);
+    quota(null);
+    updateSessionTools();
+  }
+  void chooseView(active);
+}
+languageChoice.onchange = () => {
+  remember("language", languageChoice.value);
+  applyLanguage();
+};
+window.addEventListener("languagechange", () => { if (settings.language === "system") applyLanguage(); });
 function applyAppearance() {
   desktopMaterial.dataset.theme = settings.theme;
   desktopMaterial.dataset.glass = settings.glass;
-  for (const option of document.querySelectorAll("[data-theme-choice]")) {
-    option.setAttribute("aria-pressed", option.dataset.themeChoice === settings.theme);
-  }
-  for (const option of document.querySelectorAll("[data-glass-choice]")) {
-    option.setAttribute("aria-pressed", option.dataset.glassChoice === settings.glass);
+  desktopMaterial.dataset.color = settings.mode === "system" ? (darkPreference.matches ? "dark" : "light") : settings.mode;
+  for (const type of ["mode", "theme", "glass"]) {
+    for (const option of document.querySelectorAll("[data-" + type + "-choice]")) {
+      option.setAttribute("aria-pressed", option.dataset[type + "Choice"] === settings[type]);
+    }
   }
 }
-for (const option of document.querySelectorAll("[data-theme-choice], [data-glass-choice]")) {
-  option.onclick = () => {
-    const type = option.hasAttribute("data-theme-choice") ? "theme" : "glass";
-    settings[type] = option.dataset[type + "Choice"];
-    try { localStorage.setItem("astue-" + type, settings[type]); } catch {}
-    applyAppearance();
-  };
+for (const type of ["mode", "theme", "glass"]) {
+  for (const option of document.querySelectorAll("[data-" + type + "-choice]")) {
+    option.onclick = () => {
+      remember(type, option.dataset[type + "Choice"]);
+      applyAppearance();
+    };
+  }
 }
 applyAppearance();
+darkPreference.addEventListener("change", () => { if (settings.mode === "system") applyAppearance(); });
 byId("theme").onclick = () => byId("appearance-dialog").showModal();
 function inspector(open) {
   desktopMaterial.dataset.inspector = open ? "open" : "closed";
   const control = byId("toggle-inspector");
   control.setAttribute("aria-expanded", open);
-  control.setAttribute("aria-label", open ? "收起运行面板" : "显示运行面板");
+  control.setAttribute("aria-label", t(open ? "收起运行面板" : "显示运行面板"));
 }
 inspector(wideScreen.matches);
 wideScreen.addEventListener("change", (event) => inspector(event.matches));
@@ -521,11 +565,11 @@ async function monitor() {
   await poll();
   setTimeout(monitor, 1050);
 }
-if (location.hash === "#overview") void chooseView("overview");
+void chooseView(location.hash === "#overview" ? "overview" : "chat");
 void monitor();
 
 function showPanel(body) { byId("workspace").replaceChildren(...body); }
-function empty(text) { return node("div", text, "weather-empty"); }
+function empty(text) { return node("div", t(text), "weather-empty"); }
 function clearPreview() {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = "";
@@ -536,8 +580,8 @@ async function chooseView(name) {
   const turn = ++viewGeneration;
   clearPreview();
   const [label, title] = views[name];
-  byId("view-title").textContent = title;
-  byId("view-context").textContent = "工作区 / " + label;
+  byId("view-title").textContent = t(title);
+  byId("view-context").textContent = t("工作区") + " / " + t(label);
   byId("chat-view").hidden = name !== "chat";
   byId("overview-view").hidden = name !== "overview";
   byId("workspace-view").hidden = name === "chat" || name === "overview";
@@ -585,8 +629,8 @@ function renderFiles(name, paths) {
   const tools = node("div", "", "file-toolbox");
   const search = node("input");
   search.type = "search";
-  search.setAttribute("aria-label", "按文件名搜索");
-  search.placeholder = "按文件名搜索";
+  search.setAttribute("aria-label", t("按文件名搜索"));
+  search.placeholder = t("按文件名搜索");
   tools.append(search, button("刷新", "refresh", () => chooseView(name)));
   const results = node("div", "", "grouped-files");
   const list = () => {
@@ -614,7 +658,7 @@ function renderFiles(name, paths) {
     results.replaceChildren(...[...groups].map(([title, rows]) => {
       const section = node("section", "", "file-group");
       const header = node("div", "", "file-group-heading");
-      header.append(node("h3", title), node("span", String(rows.length)));
+      header.append(node("h3", t(title)), node("span", String(rows.length)));
       const entries = node("ul", "", "list");
       entries.append(...rows);
       section.append(header, entries);
@@ -672,9 +716,9 @@ async function openFile(name, file) {
 function renderSchedule(schedule) {
   if (!schedule.enabled) { showPanel([empty("桥接主机启用定时任务后，可以添加仅使用本机后端的任务。")]); return; }
   const form = node("form", "", "schedule-form");
-  form.append(node("strong", "新建本机任务"));
+  form.append(node("strong", t("新建本机任务")));
   function field(parent, text, type, value) {
-    const label = node("label", text);
+    const label = node("label", t(text));
     const input = node("input");
     input.type = type; input.value = value; input.required = true;
     label.append(input); parent.append(label);
@@ -686,7 +730,7 @@ function renderSchedule(schedule) {
   const delay = field(fields, "延迟（分钟）", "number", "1");
   const repeat = field(fields, "重复间隔（分钟，0 为一次）", "number", "0");
   delay.min = 1; repeat.min = 0;
-  const save = node("button", "保存定时任务", "button primary");
+  const save = node("button", t("保存定时任务"), "button primary");
   save.type = "submit";
   form.append(fields, save);
   form.onsubmit = async (event) => {
@@ -700,7 +744,7 @@ function renderSchedule(schedule) {
     const row = node("article", "", "job");
     const head = node("div", "", "job-head");
     const when = ({ scheduled: "待执行", running: "进行中", completed: "已完成", failed: "失败", unknown: "状态未知" })[job.state] ?? job.state;
-    head.append(node("strong", when), node("span", new Date(job.nextAt).toLocaleString(), "muted"));
+    head.append(node("strong", t(when)), node("span", new Date(job.nextAt).toLocaleString(document.documentElement.lang), "muted"));
     const remove = button("移除", "", async () => {
       try { const next = await api("schedule/remove", { id: job.id }); if (active === "schedule") renderSchedule(next); }
       catch (error) { row.append(node("p", error.message, "muted")); }
@@ -783,14 +827,14 @@ function renderRoleSheet() {
   const detail = byId("role-detail");
   detail.dataset.role = role[0];
   const copy = node("div", "", "role-copy");
-  copy.append(node("p", role[2], "context-label"), node("h3", role[1]), node("p", role[3], "role-bio"));
+  copy.append(node("p", t(role[2]), "context-label"), node("h3", role[1]), node("p", t(role[3]), "role-bio"));
   if (match) {
-    if (!chosen) copy.append(button("启用 " + role[1], "", () => selectRole(role[0]), "button primary"));
-    else copy.append(node("p", match.label + " · 已选用", "role-status"));
+    if (!chosen) copy.append(button(t("启用") + " " + role[1], "", () => selectRole(role[0]), "button primary"));
+    else copy.append(node("p", match.label + " · " + t("已选用"), "role-status"));
   } else {
     const current = byId("models").selectedOptions[0]?.text;
     const availability = state?.mode === "mock" || !state ? "角色预览" : "当前后端未提供";
-    copy.append(node("p", availability + (selectedModel ? " · 会话仍使用" + current : ""), "role-availability"));
+    copy.append(node("p", t(availability) + (selectedModel ? " · 会话仍使用" + current : ""), "role-availability"));
   }
   const art = node("div", "", "role-art");
   art.append(portrait(role[0]));
@@ -799,10 +843,10 @@ function renderRoleSheet() {
   if (!roster.children.length) roster.replaceChildren(...profiles.map(castButton));
   for (const control of roster.children) control.setAttribute("aria-pressed", String(control.dataset.role === activeRole));
   const efforts = byId("sheet-efforts");
-  efforts.replaceChildren(node("h3", "推理强度"));
+  efforts.replaceChildren(node("h3", t("推理强度")));
   const options = byId("effort");
   if (!chosen || options.options.length < 2) {
-    efforts.append(node("p", chosen ? "当前模型使用默认推理强度。" : "启用角色后可查看可用档位。", "muted"));
+    efforts.append(node("p", t(chosen ? "当前模型使用默认推理强度。" : "启用角色后可查看可用档位。"), "muted"));
     return;
   }
   const row = node("div", "", "effort-track");
@@ -823,8 +867,8 @@ function openRoles() {
 
 function updateSessionTools() {
   const count = state?.messages?.filter((message) => ["userMessage","agentMessage"].includes(message.type)).length ?? 0;
-  byId("turn-count").textContent = count ? "对话 · " + count : "对话";
-  byId("session-artifacts").textContent = artifactCount === undefined ? "产物" : "产物 · " + artifactCount;
+  byId("turn-count").textContent = t("对话") + (count ? " · " + count : "");
+  byId("session-artifacts").textContent = t("产物") + (artifactCount === undefined ? "" : " · " + artifactCount);
   byId("export-conversation").disabled = count === 0;
 }
 async function fetchArtifactCount() {

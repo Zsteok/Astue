@@ -15,6 +15,8 @@ const publicAssets = {
   "/app.css": ["app.css", "text/css; charset=utf-8"],
   "/material.css": ["material.css", "text/css; charset=utf-8"],
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
+  "/locale.js": ["locale.js", "text/javascript; charset=utf-8"],
+  "/ui.tsv": ["../i18n/ui.tsv", "text/tab-separated-values; charset=utf-8"],
   "/astue.svg": ["astue.svg", "image/svg+xml"],
   "/details.css": ["details.css", "text/css; charset=utf-8"],
   ...Object.fromEntries(["neon", "hydrogen", "carbon", "amber", "gravity"].map((id) =>

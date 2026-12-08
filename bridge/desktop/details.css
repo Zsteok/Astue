@@ -61,6 +61,10 @@
 .role-detail{margin-top:13px;display:grid;grid-template-columns:minmax(0,1fr) 43%;align-items:center;min-height:184px;border-radius:20px;overflow:hidden;background:radial-gradient(ellipse at 80% 50%,#fff 0,transparent 53%),linear-gradient(135deg,var(--surface-solid),var(--cast-soft));border:1px solid var(--cast-edge)}
 .overview-hero{background:radial-gradient(ellipse at 80% 45%,var(--cast-soft),transparent 60%),linear-gradient(145deg,var(--surface-solid),var(--surface))}
 .role-status{display:inline-block;border:1px solid var(--cast-edge);background:var(--cast-soft);color:var(--cast-ink);border-radius:99px;padding:2px 9px;font-size:11px;font-weight:650}
+:root[data-color=dark] .cast-member[aria-pressed=true],:root[data-color=dark] .role-status{background:var(--pressed);color:var(--ink);border-color:var(--accent);box-shadow:none}
+:root[data-color=dark] .overview-hero,:root[data-color=dark] .role-detail{background:radial-gradient(ellipse at 80% 50%,color-mix(in srgb,var(--cast-soft) 17%,var(--surface)),var(--surface-solid) 70%);border-color:var(--line)}
+:root[data-color=dark] .cast-frame{background:radial-gradient(ellipse at 50% 70%,color-mix(in srgb,var(--cast-soft) 24%,var(--tile)),transparent 76%)}
+:root[data-color=dark] .role-trigger img,:root[data-color=dark] .file-row .file-badge{background:var(--pressed)}
 .role-copy{padding:14px 0 14px 15px}
 .role-copy h3{font-size:29px;line-height:1.1;letter-spacing:-.04em;color:var(--title);margin:4px 0}
 .role-copy p{margin:5px 0}.role-copy .role-bio{font-size:12px}.role-copy .role-availability{font-size:11px;max-width:23ch}

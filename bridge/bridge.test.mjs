@@ -20,6 +20,13 @@ test("two clients share live changes, a card, failure and revision history", asy
   });
   assert.equal((await fetch(base + "/api/state")).status, 401);
   assert.equal((await fetch(base)).status, 200);
+  assert.equal((await fetch(base + "/locale.js")).status, 200);
+  const catalog = await fetch(base + "/ui.tsv");
+  assert.equal(catalog.status, 200);
+  const [header, ...labels] = (await catalog.text()).trimEnd().split(/\r?\n/).map((row) => row.split("\t"));
+  assert.deepEqual(header, ["zh-CN", "en", "zh-TW", "ja", "es", "fr", "de"]);
+  assert.ok(labels.every((row) => row.length === header.length && row.every(Boolean)));
+  assert.equal(new Set(labels.map(([key]) => key)).size, labels.length);
   assert.equal((await submit("send", { text: "/card" })).status, 200);
   assert.equal((await submit("send", { text: "overlap" })).status, 400);
   await wait(570);

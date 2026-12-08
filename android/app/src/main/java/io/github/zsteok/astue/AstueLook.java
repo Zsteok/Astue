@@ -8,26 +8,29 @@ import android.view.View;
 
 final class AstueLook {
     private final Context context;
+    final boolean dark;
     final int page, front, secondary, primary, onPrimary, glass, tile, chat, line, light, danger, dangerText;
     final int[] background;
 
     private final boolean frosted;
-    AstueLook(Context context, boolean frosted, boolean mint) {
+    AstueLook(Context context, boolean frosted, boolean mint, boolean dark) {
         this.context = context;
         this.frosted = frosted;
-        page = mint ? 0xffecf9f4 : 0xfffff2f2;
-        front = mint ? 0xff30474d : 0xff493057;
-        secondary = mint ? 0xff49676a : 0xff695374;
-        primary = mint ? 0xff28675f : 0xff713b93;
-        onPrimary = 0xffffffff;
-        glass = mint ? 0xfff7fdfb : 0xfffff8fa;
-        tile = mint ? 0xffeaf7f1 : 0xfffaedf8;
-        chat = mint ? 0xffdff3e9 : 0xfff3e3f7;
-        line = mint ? 0xffd2e9df : 0xffead9ec;
-        light = 0xfffff0df;
-        danger = 0xffffe4ef;
-        dangerText = 0xff8d2445;
-        background = mint ? new int[]{0xffe0f7ed, 0xfff6fefa, 0xffefe9fc}
+        this.dark = dark;
+        page = dark ? (mint ? 0xff15272a : 0xff21172e) : (mint ? 0xffecf9f4 : 0xfffff2f2);
+        front = dark ? (mint ? 0xfff0fff9 : 0xfffff1fb) : (mint ? 0xff30474d : 0xff493057);
+        secondary = dark ? (mint ? 0xffb9d7d0 : 0xffd6c1df) : (mint ? 0xff49676a : 0xff695374);
+        primary = dark ? (mint ? 0xffa6e2cd : 0xffe4b7f6) : (mint ? 0xff28675f : 0xff713b93);
+        onPrimary = dark ? page : 0xffffffff;
+        glass = dark ? (mint ? 0xff22393b : 0xff30233d) : (mint ? 0xfff7fdfb : 0xfffff8fa);
+        tile = dark ? (mint ? 0xff2a4142 : 0xff392944) : (mint ? 0xffeaf7f1 : 0xfffaedf8);
+        chat = dark ? (mint ? 0xff35554e : 0xff4b345a) : (mint ? 0xffdff3e9 : 0xfff3e3f7);
+        line = dark ? (mint ? 0xff41615c : 0xff534162) : (mint ? 0xffd2e9df : 0xffead9ec);
+        light = dark ? 0xff513721 : 0xfffff0df;
+        danger = dark ? 0xff5b2d45 : 0xffffe4ef;
+        dangerText = dark ? 0xffffbed1 : 0xff8d2445;
+        background = dark ? new int[]{tile, page, glass}
+                : mint ? new int[]{0xffe0f7ed, 0xfff6fefa, 0xffefe9fc}
                 : new int[]{0xfffde6ed, 0xfffff7f3, 0xffeee1fa};
     }
 
@@ -48,7 +51,7 @@ final class AstueLook {
     GradientDrawable raised() {
         int[] gradient;
         if (frosted) gradient = new int[]{glass, tile};
-        else gradient = new int[]{0xf8ffffff, glass, chat};
+        else gradient = new int[]{dark ? tile : 0xf8ffffff, glass, chat};
         GradientDrawable shape = new GradientDrawable(GradientDrawable.Orientation.TL_BR, gradient);
         shape.setCornerRadius(dp(20));
         shape.setStroke(dp(1), line);

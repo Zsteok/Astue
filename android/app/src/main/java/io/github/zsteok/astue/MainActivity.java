@@ -44,6 +44,7 @@ public final class MainActivity extends Activity {
     private LinearLayout runtime, welcome, dock;
     private boolean runtimeExpanded;
     private AstueLook look;
+    private UiStrings strings;
     private EditText address, token, prompt;
     private Spinner mode, model, effort;
     private Button send, exportButton;
@@ -62,10 +63,18 @@ public final class MainActivity extends Activity {
     private final ArrayList<JSONObject> availableModels = new ArrayList<>();
 
     @Override public void onCreate(Bundle bundle) {
+        var preferences = getPreferences(MODE_PRIVATE);
+        String displayMode = preferences.getString("display-mode", "system");
+        boolean systemDark = (getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        boolean dark = "dark".equals(displayMode) || ("system".equals(displayMode) && systemDark);
+        setTheme(dark ? R.style.AstueNightTheme : R.style.AstueTheme);
         super.onCreate(bundle);
+        strings = new UiStrings(this, preferences.getString("language", "system"));
         activeRole = Math.max(0, Math.min(Cast.ART.length - 1, getPreferences(MODE_PRIVATE).getInt("cast", 0)));
         look = new AstueLook(this, getPreferences(MODE_PRIVATE).getBoolean("frosted", false),
-                getPreferences(MODE_PRIVATE).getBoolean("mint", false));
+                getPreferences(MODE_PRIVATE).getBoolean("mint", false), dark);
         getWindow().setStatusBarColor(look.page);
         getWindow().setNavigationBarColor(look.page);
         root = column();
@@ -261,24 +270,49 @@ public final class MainActivity extends Activity {
     }
 
     private void appearance() {
-        boolean frosted = getPreferences(MODE_PRIVATE).getBoolean("frosted", false);
-        boolean mint = getPreferences(MODE_PRIVATE).getBoolean("mint", false);
-        boolean[] choices = {mint, frosted};
-        new AlertDialog.Builder(this).setTitle("外观")
-                .setMultiChoiceItems(new String[]{"薄荷云朵（默认蜜桃花雾）", "柔雾玻璃"}, choices,
-                        (dialog, index, checked) -> choices[index] = checked)
-                .setPositiveButton("应用", (dialog, which) -> {
-                    if (mint != choices[0] || frosted != choices[1]) {
-                        getPreferences(MODE_PRIVATE).edit().putBoolean("frosted", choices[1])
-                                .putBoolean("mint", choices[0]).apply();
-                        recreate();
-                    }
-                }).setNegativeButton("取消", null).show();
+        var preferences = getPreferences(MODE_PRIVATE);
+        String[] modes = {"light", "dark", "system"};
+        String modeChoice = preferences.getString("display-mode", "system");
+        String languageChoice = preferences.getString("language", "system");
+        boolean mint = preferences.getBoolean("mint", false);
+        boolean frosted = preferences.getBoolean("frosted", false);
+        LinearLayout settings = column();
+        settings.setPadding(dp(22), dp(6), dp(22), dp(12));
+        Spinner display = preference(settings, "显示模式", new String[]{"白天", "黑夜", "跟随系统"},
+                Math.max(0, java.util.Arrays.asList(modes).indexOf(modeChoice)));
+        Spinner palette = preference(settings, "主题配色", new String[]{"蜜桃花雾", "薄荷云朵"}, mint ? 1 : 0);
+        Spinner finish = preference(settings, "玻璃材质", new String[]{"通透", "柔雾"}, frosted ? 1 : 0);
+        Spinner language = preference(settings, "语言", UiStrings.NAMES,
+                Math.max(0, java.util.Arrays.asList(UiStrings.CODES).indexOf(languageChoice)));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(settings);
+        new AlertDialog.Builder(this).setTitle(tr("外观")).setView(scroll)
+                .setPositiveButton(tr("应用"), (dialog, which) -> {
+                    String newMode = modes[display.getSelectedItemPosition()];
+                    String newLanguage = UiStrings.CODES[language.getSelectedItemPosition()];
+                    boolean newMint = palette.getSelectedItemPosition() == 1;
+                    boolean newFrosted = finish.getSelectedItemPosition() == 1;
+                    if (modeChoice.equals(newMode) && languageChoice.equals(newLanguage)
+                            && mint == newMint && frosted == newFrosted) return;
+                    preferences.edit().putString("display-mode", newMode).putString("language", newLanguage)
+                            .putBoolean("mint", newMint).putBoolean("frosted", newFrosted).apply();
+                    recreate();
+                }).setNegativeButton(tr("取消"), null).show();
+    }
+
+    private Spinner preference(LinearLayout form, String title, String[] choices, int selected) {
+        label(form, title, 13);
+        Spinner spinner = new Spinner(this);
+        spinner.setContentDescription(tr(title));
+        setChoices(spinner, choices);
+        spinner.setSelection(selected);
+        form.addView(spinner, new LinearLayout.LayoutParams(-1, dp(43)));
+        return spinner;
     }
 
     private void dockItem(LinearLayout parent, String glyph, String text, Runnable action) {
-        Button control = button(parent, glyph + "\n" + text, action);
-        control.setContentDescription(text);
+        Button control = button(parent, glyph + "\n" + tr(text), action);
+        control.setContentDescription(tr(text));
         control.setTextSize(12);
         control.setGravity(android.view.Gravity.CENTER);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(48), 1);
@@ -304,8 +338,8 @@ public final class MainActivity extends Activity {
         token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         settings.addView(address);
         settings.addView(token);
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("连接 Astue").setView(settings)
-                .setNegativeButton("取消", null).setPositiveButton("连接", null).create();
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(tr("连接 Astue")).setView(settings)
+                .setNegativeButton(tr("取消"), null).setPositiveButton(tr("连接"), null).create();
         dialog.setOnShowListener(v -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             try {
                 BridgeClient next = new BridgeClient(address.getText().toString(), token.getText().toString().trim(),
@@ -321,7 +355,7 @@ public final class MainActivity extends Activity {
                 messages.removeAllViews(); cards.removeAllViews();
                 send.setEnabled(false);
                 dialog.dismiss();
-                status.setText("正在连接…");
+                status.setText(tr("正在连接…"));
                 poll();
                 request("files", null, result -> fileIndex = array(result, "files"));
             } catch (Exception error) { token.setError(error.getMessage()); }
@@ -371,7 +405,7 @@ public final class MainActivity extends Activity {
                 });
             } catch (Exception error) {
                 ui.post(() -> { if (peer == client) {
-                    status.setText("连接中断 · 正在重试");
+                    status.setText(tr("连接中断 · 正在重试"));
                     showError(error.getMessage());
                 } });
             } finally {
@@ -435,8 +469,8 @@ public final class MainActivity extends Activity {
             case "interrupted" -> "已暂停";
             default -> state.optString("status");
         };
-        status.setText(modeName);
-        taskStatus.setText(taskName);
+        status.setText(tr(modeName));
+        taskStatus.setText(tr(taskName));
         boolean failed = "failed".equals(state.optString("status"));
         if (exportButton != null) exportButton.setEnabled(array(state, "messages").length() > 0);
         taskStatus.setTextColor(failed ? look.dangerText : look.secondary);
@@ -472,9 +506,9 @@ public final class MainActivity extends Activity {
                 case "fileChange" -> "改动"; case "commandExecution" -> "执行";
                 default -> message.optString("type");
             };
-            TextView item = label(messages, name + "\n" + message.optString("text"), 15);
+            TextView item = label(messages, tr(name) + "\n" + message.optString("text"), 15);
             if (name.equals("助手")) {
-                item.setText(RichText.format("**助手**\n" + message.optString("text")));
+                item.setText(RichText.format("**" + tr("助手") + "**\n" + message.optString("text")));
             }
             item.setTextIsSelectable(true);
             item.setPadding(dp(9), dp(6), dp(9), dp(10));
@@ -684,7 +718,7 @@ public final class MainActivity extends Activity {
                             renderViewer(child, RichText.format(result.optString("text")));
                         } else viewer(child, result.optString("text"));
                     });
-                }).setNegativeButton("关闭", null);
+                }).setNegativeButton(tr("关闭"), null);
         if (!prefix.isEmpty()) dialog.setNeutralButton("上一级", (view, which) ->
                 tree(paths, prefix.substring(0, prefix.lastIndexOf('/', prefix.length() - 2) + 1)));
         dialog.show();
@@ -727,9 +761,9 @@ public final class MainActivity extends Activity {
             try (OutputStream out = getContentResolver().openOutputStream(target)) {
                 if (out == null) throw new IllegalStateException("无法写入所选位置");
                 peer.download(file, out);
-                ui.post(() -> new AlertDialog.Builder(this).setTitle("产物已保存").setMessage(file)
-                        .setPositiveButton("用系统打开", (dialog, which) -> openArtifact(target, file))
-                        .setNegativeButton("关闭", null).show());
+                ui.post(() -> new AlertDialog.Builder(this).setTitle(tr("产物已保存")).setMessage(file)
+                        .setPositiveButton(tr("用系统打开"), (dialog, which) -> openArtifact(target, file))
+                        .setNegativeButton(tr("关闭"), null).show());
             } catch (Exception error) { ui.post(() -> showError(error.getMessage())); }
         });
     }
@@ -750,7 +784,7 @@ public final class MainActivity extends Activity {
                 image.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
                 image.setImageDrawable(drawable);
                 image.setAdjustViewBounds(true);
-                new AlertDialog.Builder(this).setTitle(file).setView(image).setPositiveButton("关闭", null).show();
+                new AlertDialog.Builder(this).setTitle(file).setView(image).setPositiveButton(tr("关闭"), null).show();
                 return;
             } catch (Exception ignored) { /* Ask the installed image viewer instead. */ }
         }
@@ -765,7 +799,7 @@ public final class MainActivity extends Activity {
                 button(actions, "播放 / 暂停", () -> { if (audio.isPlaying()) audio.pause(); else audio.start(); });
                 button(actions, "+10 秒", () -> audio.seekTo(Math.min(audio.getDuration(), audio.getCurrentPosition() + 10000)));
                 AlertDialog player = new AlertDialog.Builder(this).setTitle(file).setView(controls)
-                        .setPositiveButton("关闭", null).create();
+                        .setPositiveButton(tr("关闭"), null).create();
                 Runnable progress = new Runnable() {
                     @Override public void run() {
                         if (!player.isShowing()) return;
@@ -827,8 +861,8 @@ public final class MainActivity extends Activity {
         }
         ScrollView scroll = new ScrollView(this);
         scroll.addView(dashboard);
-        new AlertDialog.Builder(this).setTitle("额度与上下文").setView(scroll)
-                .setPositiveButton("完成", null).show();
+        new AlertDialog.Builder(this).setTitle(tr("额度与上下文")).setView(scroll)
+                .setPositiveButton(tr("完成"), null).show();
     }
 
     private void quotaLine(LinearLayout dashboard, JSONObject pool) {
@@ -887,7 +921,7 @@ public final class MainActivity extends Activity {
 
     private void refreshRoleMark() {
         if (roleTrigger == null) return;
-        roleTrigger.setContentDescription("选择角色，当前 " + Cast.NAMES[activeRole]);
+        roleTrigger.setContentDescription(tr("选择角色") + " · " + Cast.NAMES[activeRole]);
         roleTrigger.setImageResource(Cast.ART[activeRole]);
         look.interactive(roleTrigger, Cast.TINT[activeRole], 22);
         if (navigator != null) navigator.setImageResource(Cast.ART[activeRole]);
@@ -921,8 +955,8 @@ public final class MainActivity extends Activity {
                 art.setBounds(0, 0, dp(size), dp(size));
                 profile.setCompoundDrawables(null, art, null, null);
             }
-            profile.setTextColor(Cast.INK[i]);
-            look.interactive(profile, i == activeRole ? Cast.TINT[i] : look.glass, 12);
+            profile.setTextColor(look.dark ? look.front : Cast.INK[i]);
+            look.interactive(profile, i == activeRole ? (look.dark ? look.chat : Cast.TINT[i]) : look.glass, 12);
             LinearLayout.LayoutParams item = new LinearLayout.LayoutParams(0, -2, 1);
             item.setMargins(dp(2), 0, dp(2), 0);
             profile.setLayoutParams(item);
@@ -976,23 +1010,24 @@ public final class MainActivity extends Activity {
         LinearLayout hero = row(content);
         hero.setGravity(android.view.Gravity.CENTER_VERTICAL);
         hero.setPadding(dp(9), dp(6), dp(5), dp(6));
-        hero.setBackground(look.surface(Cast.TINT[activeRole], 17));
+        hero.setBackground(look.surface(look.dark ? look.chat : Cast.TINT[activeRole], 17));
         LinearLayout copy = column();
         hero.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
-        label(copy, Cast.PROPS[activeRole], 11).setTextColor(Cast.INK[activeRole]);
+        label(copy, Cast.PROPS[activeRole], 11).setTextColor(look.dark ? look.primary : Cast.INK[activeRole]);
         label(copy, Cast.NAMES[activeRole], 24).setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         label(copy, Cast.BIOS[activeRole], 12).setTextColor(look.secondary);
         int match = matchingModel(activeRole);
         boolean chosen = match > 0 && model.getSelectedItemPosition() == match;
         if (match > 0) {
-            if (!chosen) primary(button(copy, "启用 " + Cast.NAMES[activeRole], () -> {
+            if (!chosen) primary(button(copy, tr("启用") + " " + Cast.NAMES[activeRole], () -> {
                 chooseCast(activeRole);
                 buildCast(content, dialog);
             }));
-            else label(copy, availableModels.get(match - 1).optString("label") + " · 已选用", 11).setTextColor(Cast.INK[activeRole]);
+            else label(copy, availableModels.get(match - 1).optString("label") + " · " + tr("已选用"), 11)
+                    .setTextColor(look.dark ? look.primary : Cast.INK[activeRole]);
         } else {
             JSONObject current = chosenModel();
-            label(copy, "当前后端未提供" + (current == null ? "" : " · 会话仍使用" + current.optString("label")),
+            label(copy, tr("当前后端未提供") + (current == null ? "" : " · 会话仍使用" + current.optString("label")),
                     11).setTextColor(look.secondary);
         }
         android.widget.ImageView art = new android.widget.ImageView(this);
@@ -1048,16 +1083,16 @@ public final class MainActivity extends Activity {
             String next = java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(job.optLong("nextAt")));
             labels[i] = job.optString("state") + " · " + next + "\n" + job.optString("text");
         }
-        new AlertDialog.Builder(this).setTitle("定时任务")
+        new AlertDialog.Builder(this).setTitle(tr("定时任务"))
                 .setItems(labels, (dialog, index) -> {
                     JSONObject job = jobs.optJSONObject(index);
-                    new AlertDialog.Builder(this).setTitle("移除任务？").setMessage(job.optString("text"))
-                            .setNegativeButton("取消", null).setPositiveButton("移除", (view, button) -> {
+                    new AlertDialog.Builder(this).setTitle(tr("移除任务？")).setMessage(job.optString("text"))
+                            .setNegativeButton(tr("取消"), null).setPositiveButton(tr("移除"), (view, button) -> {
                                 try { request("schedule/remove", new JSONObject().put("id", job.optString("id")), this::schedule); }
                                 catch (Exception error) { showError(error.getMessage()); }
                             }).show();
-                }).setNegativeButton("关闭", null)
-                .setPositiveButton("添加本地任务", (view, which) -> addSchedule()).show();
+                }).setNegativeButton(tr("关闭"), null)
+                .setPositiveButton(tr("添加本地任务"), (view, which) -> addSchedule()).show();
     }
 
     private void addSchedule() {
@@ -1071,8 +1106,8 @@ public final class MainActivity extends Activity {
         form.addView(text);
         form.addView(delay);
         form.addView(repeat);
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("添加本地任务").setView(form)
-                .setNegativeButton("取消", null).setPositiveButton("保存", null).create();
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(tr("添加本地任务")).setView(form)
+                .setNegativeButton(tr("取消"), null).setPositiveButton(tr("保存"), null).create();
         dialog.setOnShowListener(event -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             try {
                 JSONObject job = new JSONObject().put("text", text.getText().toString())
@@ -1096,9 +1131,9 @@ public final class MainActivity extends Activity {
             if (!action.equals("wifi_settings") && !action.equals("share_text")) return;
             if (action.equals("share_text") && (value.trim().isEmpty() || value.length() > 1200)) return;
             Button proposal = button(messages, action.equals("wifi_settings") ? "打开 Wi-Fi 设置的提议" : "分享文本的提议", () ->
-                    new AlertDialog.Builder(this).setTitle("执行手机动作？")
+                    new AlertDialog.Builder(this).setTitle(tr("执行手机动作？"))
                         .setMessage(action.equals("wifi_settings") ? "打开 Android 的 Wi-Fi 设置页。" : value)
-                        .setNegativeButton("取消", null).setPositiveButton("确认", (view, which) -> {
+                        .setNegativeButton(tr("取消"), null).setPositiveButton(tr("确认"), (view, which) -> {
                             try {
                                 if (action.equals("wifi_settings")) {
                                     startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));
@@ -1122,7 +1157,7 @@ public final class MainActivity extends Activity {
         view.setMovementMethod(new ScrollingMovementMethod());
         view.setTypeface(Typeface.MONOSPACE);
         view.setText(contents.length() == 0 ? "暂无内容" : contents);
-        new AlertDialog.Builder(this).setTitle(title).setView(view).setPositiveButton("关闭", null).show();
+        new AlertDialog.Builder(this).setTitle(title).setView(view).setPositiveButton(tr("关闭"), null).show();
     }
 
     private void showError(String text) {
@@ -1136,10 +1171,13 @@ public final class MainActivity extends Activity {
     }
 
     private void setChoices(Spinner spinner, String[] labels) {
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, labels);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item,
+                java.util.Arrays.stream(labels).map(this::tr).toArray(String[]::new));
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinner.setAdapter(adapter);
     }
+
+    private String tr(String text) { return strings.text(text); }
 
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private LinearLayout column() {
@@ -1149,15 +1187,15 @@ public final class MainActivity extends Activity {
         LinearLayout view = new LinearLayout(this); container.addView(view); return view;
     }
     private TextView label(LinearLayout parent, String value, int size) {
-        TextView view = new TextView(this); view.setText(value); view.setTextSize(size);
+        TextView view = new TextView(this); view.setText(tr(value)); view.setTextSize(size);
         view.setTextColor(look.front); parent.addView(view); return view;
     }
     private EditText input(String hint) {
-        EditText view = new EditText(this); view.setHint(hint); view.setTextSize(14);
+        EditText view = new EditText(this); view.setHint(tr(hint)); view.setTextSize(14);
         view.setTextColor(look.front); view.setHintTextColor(look.secondary); return view;
     }
     private Button button(LinearLayout parent, String label, Runnable action) {
-        Button view = new Button(this); view.setText(label); view.setAllCaps(false);
+        Button view = new Button(this); view.setText(tr(label)); view.setAllCaps(false);
         view.setTextColor(look.front);
         view.setTextSize(12);
         view.setMinWidth(0);

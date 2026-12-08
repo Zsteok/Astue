@@ -1,0 +1,199 @@
+zh-CN	en	zh-TW	ja	es	fr	de
+外观	Appearance	外觀	外観	Apariencia	Apparence	Erscheinungsbild
+外观设置	Appearance settings	外觀設定	外観設定	Ajustes de apariencia	Réglages d’apparence	Darstellungseinstellungen
+显示模式	Display mode	顯示模式	表示モード	Modo de pantalla	Mode d’affichage	Anzeigemodus
+白天	Light	白天	ライト	Claro	Clair	Hell
+黑夜	Dark	黑夜	ダーク	Oscuro	Sombre	Dunkel
+跟随系统	System default	跟隨系統	システム設定に従う	Según el sistema	Selon le système	Systemeinstellung
+跟随系统语言	System language	跟隨系統語言	システムの言語	Idioma del sistema	Langue du système	Systemsprache
+语言	Language	語言	言語	Idioma	Langue	Sprache
+主题配色	Color palette	主題配色	配色	Paleta de colores	Palette de couleurs	Farbpalette
+蜜桃花雾	Peach Mist	蜜桃花霧	ピーチミスト	Bruma de durazno	Brume de pêche	Pfirsichnebel
+薄荷云朵	Mint Cloud	薄荷雲朵	ミントクラウド	Nube de menta	Nuage de menthe	Minzwolke
+玻璃材质	Glass finish	玻璃材質	ガラスの質感	Acabado del vidrio	Finition du verre	Glasoberfläche
+通透	Clear	通透	クリア	Transparente	Transparent	Klar
+柔雾	Frosted	柔霧	すりガラス	Esmerilado	Dépoli	Matt
+应用	Apply	套用	適用	Aplicar	Appliquer	Anwenden
+关闭	Close	關閉	閉じる	Cerrar	Fermer	Schließen
+取消	Cancel	取消	キャンセル	Cancelar	Annuler	Abbrechen
+完成	Done	完成	完了	Listo	Terminé	Fertig
+接续工作台	Workspace	接續工作臺	作業スペース	Espacio de trabajo	Espace de travail	Arbeitsbereich
+Astue · 接续工作台	Astue · Workspace	Astue · 接續工作臺	Astue · 作業スペース	Astue · Espacio de trabajo	Astue · Espace de travail	Astue · Arbeitsbereich
+工作台概览	Workspace overview	工作臺概覽	作業スペースの概要	Vista del espacio	Vue d’ensemble du travail	Arbeitsübersicht
+Astue 工作台概览	Astue workspace overview	Astue 工作臺概覽	Astue 作業スペースの概要	Vista del espacio de Astue	Vue d’ensemble d’Astue	Astue-Arbeitsübersicht
+跳到工作区	Skip to workspace	跳至工作區	作業スペースに移動	Ir al espacio de trabajo	Aller à l’espace de travail	Zum Arbeitsbereich springen
+工作区	Workspace	工作區	作業スペース	Espacio de trabajo	Espace de travail	Arbeitsbereich
+我的工作区	My workspace	我的工作區	マイワークスペース	Mi espacio de trabajo	Mon espace de travail	Mein Arbeitsbereich
+概览	Overview	概覽	概要	Resumen	Vue d’ensemble	Übersicht
+桥接待连接	Bridge disconnected	橋接未連線	ブリッジ未接続	Puente desconectado	Pont déconnecté	Bridge getrennt
+等待连接	Waiting for connection	等待連線	接続待ち	Esperando conexión	En attente de connexion	Warte auf Verbindung
+已连接	Connected	已連線	接続済み	Conectado	Connecté	Verbunden
+未连接	Disconnected	未連線	未接続	Desconectado	Déconnecté	Getrennt
+离线演示	Offline demo	離線示範	オフラインデモ	Demo sin conexión	Démo hors ligne	Offline-Demo
+本机运行	Local runtime	本機執行	ローカル実行	Ejecución local	Exécution locale	Lokale Ausführung
+桌面桥	Desktop bridge	桌面橋	デスクトップブリッジ	Puente de escritorio	Pont de bureau	Desktop-Bridge
+电脑桌面桥	Desktop bridge	電腦桌面橋	デスクトップブリッジ	Puente de escritorio	Pont de bureau	Desktop-Bridge
+连接	Connect	連線	接続	Conectar	Connecter	Verbinden
+连接 Astue	Connect to Astue	連線至 Astue	Astue に接続	Conectar a Astue	Connexion à Astue	Mit Astue verbinden
+连接工作区	Connect workspace	連線至工作區	作業スペースに接続	Conectar al espacio	Connecter l’espace	Arbeitsbereich verbinden
+连接手机	Connect phone	連線手機	スマートフォンを接続	Conectar teléfono	Connecter un téléphone	Smartphone verbinden
+正在连接…	Connecting…	正在連線…	接続中…	Conectando…	Connexion…	Verbindungsaufbau…
+连接中断 · 正在重试	Connection lost · Retrying	連線中斷 · 正在重試	接続が切断されました · 再試行中	Conexión perdida · Reintentando	Connexion perdue · Nouvelle tentative	Verbindung verloren · Neuer Versuch
+输入这台电脑的 Astue 桥接令牌。	Enter this computer’s Astue bridge token.	輸入這部電腦的 Astue 橋接權杖。	この PC の Astue ブリッジトークンを入力してください。	Introduce el token del puente de Astue de este equipo.	Saisissez le jeton du pont Astue de cet ordinateur.	Gib das Astue-Bridge-Token dieses Computers ein.
+桥接令牌	Bridge token	橋接權杖	ブリッジトークン	Token del puente	Jeton du pont	Bridge-Token
+打开当前对话	Open current chat	開啟目前對話	現在の会話を開く	Abrir chat actual	Ouvrir la conversation actuelle	Aktuellen Chat öffnen
+随时接续你的任务	Resume your work anytime	隨時接續你的任務	いつでも作業を再開	Retoma tu trabajo en cualquier momento	Reprenez votre travail à tout moment	Setze deine Arbeit jederzeit fort
+连接你自己的电脑或本机后端，查看改动、运行状态和待处理的确认。	Connect to your computer or local backend to view changes, progress, and approvals.	連線至自己的電腦或本機後端，即可查看變更、執行狀態與待確認項目。	PC またはローカルバックエンドに接続して、変更、進捗、承認待ちを確認できます。	Conecta tu equipo o backend local para ver cambios, progreso y aprobaciones.	Connectez votre ordinateur ou votre service local pour voir les modifications, la progression et les validations.	Verbinde deinen Computer oder das lokale Backend, um Änderungen, Fortschritt und Freigaben zu sehen.
+查看当前会话的步骤、修改和确认请求，或打开共享的工作区文件。	Review steps, changes, and approvals, or open shared workspace files.	查看目前對話的步驟、變更與確認要求，或開啟共用工作區檔案。	現在の手順、変更、承認リクエストや共有ファイルを確認できます。	Revisa pasos, cambios y aprobaciones o abre los archivos compartidos.	Consultez les étapes, les modifications et les validations, ou ouvrez les fichiers partagés.	Prüfe Schritte, Änderungen und Freigaben oder öffne freigegebene Dateien.
+工作区文件	Workspace files	工作區檔案	作業ファイル	Archivos del espacio	Fichiers de travail	Arbeitsdateien
+浏览和搜索共享文件	Browse and search shared files	瀏覽與搜尋共用檔案	共有ファイルを表示・検索	Explora y busca archivos compartidos	Parcourir et rechercher les fichiers partagés	Freigegebene Dateien durchsuchen
+审查改动	Review changes	審查變更	変更をレビュー	Revisar cambios	Vérifier les modifications	Änderungen prüfen
+改动审查	Review changes	審查變更	変更をレビュー	Revisar cambios	Vérifier les modifications	Änderungen prüfen
+对比 Git 中的修改	Compare changes in Git	比較 Git 中的變更	Git の変更を比較	Compara los cambios en Git	Comparer les modifications Git	Git-Änderungen vergleichen
+交付产物	Artifacts	交付產物	成果物	Resultados	Livrables	Artefakte
+产物	Artifacts	產物	成果物	Resultados	Livrables	Artefakte
+预览或保存生成文件	Preview or save generated files	預覽或儲存產生的檔案	生成ファイルを表示・保存	Previsualiza o guarda los archivos generados	Prévisualiser ou enregistrer les fichiers générés	Erzeugte Dateien ansehen oder speichern
+对话	Chat	對話	チャット	Chat	Conversation	Chat
+任务接续	Resume work	任務接續	作業を再開	Retomar trabajo	Reprendre le travail	Arbeit fortsetzen
+文件	Files	檔案	ファイル	Archivos	Fichiers	Dateien
+定时任务	Scheduled tasks	排程任務	スケジュール済みタスク	Tareas programadas	Tâches planifiées	Geplante Aufgaben
+运行面板	Runtime panel	執行面板	実行パネル	Panel de ejecución	Panneau d’exécution	Ausführungsübersicht
+显示运行面板	Show runtime panel	顯示執行面板	実行パネルを表示	Mostrar panel de ejecución	Afficher le panneau d’exécution	Ausführungsübersicht öffnen
+收起运行面板	Hide runtime panel	收合執行面板	実行パネルを隠す	Ocultar panel de ejecución	Masquer le panneau d’exécution	Ausführungsübersicht schließen
+运行	Runtime	執行	実行	Ejecución	Exécution	Ausführung
+当前会话	Current session	目前對話	現在のセッション	Sesión actual	Session actuelle	Aktuelle Sitzung
+当前角色	Current character	目前角色	現在のキャラクター	Personaje actual	Personnage actuel	Aktueller Charakter
+选择角色	Choose character	選擇角色	キャラクターを選択	Elegir personaje	Choisir un personnage	Charakter auswählen
+角色与模型	Characters and models	角色與模型	キャラクターとモデル	Personajes y modelos	Personnages et modèles	Charaktere und Modelle
+角色队列	Characters	角色列表	キャラクター一覧	Personajes	Personnages	Charaktere
+角色预览	Character preview	角色預覽	キャラクターのプレビュー	Vista previa del personaje	Aperçu du personnage	Charaktervorschau
+后端模型	Backend model	後端模型	バックエンドモデル	Modelo del backend	Modèle du service	Backend-Modell
+后端默认	Backend default	後端預設	バックエンド既定	Valor del backend	Modèle par défaut	Backend-Standard
+推理强度	Reasoning effort	推理強度	推論の強度	Esfuerzo de razonamiento	Effort de raisonnement	Denktiefe
+默认推理	Default reasoning	預設推理	既定の推論	Razonamiento predeterminado	Raisonnement par défaut	Standard-Denktiefe
+默认	Default	預設	既定	Predeterminado	Par défaut	Standard
+额度与上下文	Usage and context	額度與上下文	使用量とコンテキスト	Uso y contexto	Utilisation et contexte	Nutzung und Kontext
+上下文	Context	上下文	コンテキスト	Contexto	Contexte	Kontext
+输入缓存	Input cache	輸入快取	入力キャッシュ	Caché de entrada	Cache d’entrée	Eingabecache
+无额度数据	No usage data	無額度資料	使用量データなし	Sin datos de uso	Aucune donnée d’utilisation	Keine Nutzungsdaten
+无数据	No data	無資料	データなし	Sin datos	Aucune donnée	Keine Daten
+等待数据	Waiting for data	等待資料	データを待機中	Esperando datos	En attente de données	Warte auf Daten
+刷新	Refresh	重新整理	更新	Actualizar	Actualiser	Aktualisieren
+让任务继续。	Pick up where you left off.	讓任務繼續。	作業の続きを始めましょう。	Continúa donde lo dejaste.	Reprenez là où vous vous êtes arrêté.	Mach dort weiter, wo du aufgehört hast.
+连接 Astue 桥接后，在这里发送消息、查看执行步骤和处理确认请求。	Connect to the Astue bridge to send messages, track steps, and handle approvals.	連線至 Astue 橋接後，即可傳送訊息、查看步驟與處理確認要求。	Astue ブリッジに接続すると、メッセージの送信、手順の確認、承認ができます。	Conecta el puente de Astue para enviar mensajes, seguir pasos y gestionar aprobaciones.	Connectez le pont Astue pour envoyer des messages, suivre les étapes et traiter les validations.	Verbinde die Astue-Bridge, um Nachrichten zu senden, Schritte zu verfolgen und Freigaben zu bearbeiten.
+输入消息	Enter a message	輸入訊息	メッセージを入力	Escribe un mensaje	Saisir un message	Nachricht eingeben
+输入消息，或使用 / 调用能力、@ 引用文件	Type a message, / for commands, or @ to cite files	輸入訊息，或用 / 呼叫指令、@ 引用檔案	メッセージを入力、/ でコマンド、@ でファイルを参照	Escribe un mensaje, / para comandos o @ para archivos	Saisissez un message, / pour les commandes ou @ pour les fichiers	Nachricht eingeben, / für Befehle oder @ für Dateien
+查找命令	Find commands	尋找指令	コマンドを探す	Buscar comandos	Chercher des commandes	Befehle suchen
+引用文件	Reference a file	引用檔案	ファイルを参照	Mencionar un archivo	Référencer un fichier	Datei referenzieren
+发送	Send	傳送	送信	Enviar	Envoyer	Senden
+导出 Markdown	Export Markdown	匯出 Markdown	Markdown をエクスポート	Exportar Markdown	Exporter en Markdown	Markdown exportieren
+保存文件	Save file	儲存檔案	ファイルを保存	Guardar archivo	Enregistrer le fichier	Datei speichern
+返回列表	Back to list	返回列表	一覧に戻る	Volver a la lista	Retour à la liste	Zurück zur Liste
+按文件名搜索	Search file names	依檔名搜尋	ファイル名で検索	Buscar por nombre	Rechercher par nom	Nach Dateinamen suchen
+图片	Images	圖片	画像	Imágenes	Images	Bilder
+复制	Copy	複製	コピー	Copiar	Copier	Kopieren
+朗读	Read aloud	朗讀	読み上げ	Leer en voz alta	Lire à voix haute	Vorlesen
+你	You	你	あなた	Tú	Vous	Du
+助手	Assistant	助理	アシスタント	Asistente	Assistant	Assistent
+终端	Terminal	終端機	ターミナル	Terminal	Terminal	Terminal
+改动	Changes	變更	変更	Cambios	Modifications	Änderungen
+计划	Plan	計畫	計画	Plan	Plan	Plan
+进行中	In progress	進行中	進行中	En curso	En cours	Läuft
+已完成	Completed	已完成	完了	Completado	Terminé	Abgeschlossen
+已暂停	Paused	已暫停	一時停止	En pausa	En pause	Pausiert
+任务报错	Task error	任務出錯	タスクエラー	Error de tarea	Erreur de tâche	Aufgabenfehler
+保存	Save	儲存	保存	Guardar	Enregistrer	Speichern
+移除	Remove	移除	削除	Quitar	Supprimer	Entfernen
+确认	Confirm	確認	確認	Confirmar	Confirmer	Bestätigen
+拒绝	Decline	拒絕	拒否	Rechazar	Refuser	Ablehnen
+同意一次	Approve once	同意一次	今回のみ承認	Aprobar una vez	Autoriser une fois	Einmal freigeben
+请选择	Select an option	請選擇	選択してください	Elige una opción	Sélectionnez une option	Bitte auswählen
+主要导航	Main navigation	主要導覽	メインナビゲーション	Navegación principal	Navigation principale	Hauptnavigation
+工作区视图	Workspace views	工作區檢視	作業ビュー	Vistas del espacio	Vues de travail	Arbeitsansichten
+会话操作	Session actions	對話操作	セッション操作	Acciones de sesión	Actions de session	Sitzungsaktionen
+执行计划	Execution plan	執行計畫	実行計画	Plan de ejecución	Plan d’exécution	Ausführungsplan
+待处理交互	Pending actions	待處理操作	保留中の操作	Acciones pendientes	Actions en attente	Ausstehende Aktionen
+输入建议	Input suggestions	輸入建議	入力候補	Sugerencias de entrada	Suggestions de saisie	Eingabevorschläge
+工作区快捷操作	Workspace shortcuts	工作區捷徑	作業ショートカット	Atajos del espacio	Raccourcis de travail	Arbeitsbereich-Kurzbefehle
+刷新可用模型和用量	Refresh models and usage	重新整理模型與用量	モデルと使用量を更新	Actualizar modelos y uso	Actualiser les modèles et l’utilisation	Modelle und Nutzung aktualisieren
+模型角色	Model characters	模型角色	モデルキャラクター	Personajes de modelos	Personnages des modèles	Modellcharaktere
+Ctrl + Enter 发送	Ctrl + Enter to send	Ctrl + Enter 傳送	Ctrl + Enter で送信	Ctrl + Enter para enviar	Ctrl + Entrée pour envoyer	Strg + Eingabe zum Senden
+查看全部角色与推理档位	View characters and reasoning options	查看所有角色與推理等級	キャラクターと推論設定を表示	Ver personajes y opciones de razonamiento	Voir les personnages et les options de raisonnement	Charaktere und Denkstufen anzeigen
+连接后查看可用数据。	Connect to view available data.	連線後查看可用資料。	接続すると利用可能なデータを確認できます。	Conecta para ver los datos disponibles.	Connectez-vous pour voir les données disponibles.	Verbinde dich, um verfügbare Daten zu sehen.
+由你选择运行方式	Choose how to run	由你選擇執行方式	実行方法を選べます	Elige cómo ejecutar	Choisissez le mode d’exécution	Wähle die Ausführungsart
+额度来自已连接的后端。	Usage is reported by the connected backend.	額度由已連線的後端提供。	使用量は接続先のバックエンドから取得します。	El backend conectado informa del uso.	Le service connecté fournit les données d’utilisation.	Das verbundene Backend meldet die Nutzung.
+在 Android 打开 Astue，选择「电脑桌面桥」。	Open Astue on Android and select Desktop bridge.	在 Android 開啟 Astue，選擇「電腦桌面橋」。	Android で Astue を開き、デスクトップブリッジを選択します。	Abre Astue en Android y selecciona Puente de escritorio.	Ouvrez Astue sur Android et sélectionnez Pont de bureau.	Öffne Astue auf Android und wähle Desktop-Bridge.
+输入桥接主机在私有网络上的 HTTPS 地址。	Enter the bridge host’s private-network HTTPS address.	輸入橋接主機在私人網路上的 HTTPS 位址。	プライベートネットワーク上のブリッジホストの HTTPS アドレスを入力します。	Introduce la dirección HTTPS del puente en la red privada.	Saisissez l’adresse HTTPS du pont sur le réseau privé.	Gib die HTTPS-Adresse des Bridge-Hosts im privaten Netzwerk ein.
+输入同一个桥接令牌，打开当前会话。	Enter the same bridge token to open the current session.	輸入相同的橋接權杖以開啟目前對話。	同じブリッジトークンを入力し、現在のセッションを開きます。	Introduce el mismo token del puente para abrir la sesión actual.	Saisissez le même jeton du pont pour ouvrir la session actuelle.	Gib dasselbe Bridge-Token ein, um die aktuelle Sitzung zu öffnen.
+工作区已连接，可以输入任务或从左侧打开文件与产物。	Connected. Enter a task or open files and artifacts from the navigation.	工作區已連線。請輸入任務或從導覽開啟檔案與產物。	接続済みです。タスクを入力するか、ナビゲーションからファイルや成果物を開きます。	Conectado. Escribe una tarea o abre archivos y resultados desde la navegación.	Connecté. Saisissez une tâche ou ouvrez les fichiers et livrables depuis la navigation.	Verbunden. Gib eine Aufgabe ein oder öffne Dateien und Artefakte über die Navigation.
+Codex 账号与额度	Codex account and usage	Codex 帳號與額度	Codex アカウントと使用量	Cuenta y uso de Codex	Compte et utilisation de Codex	Codex-Konto und Nutzung
+演示无需模型与 API 密钥	The demo needs no model or API key	示範無需模型或 API 金鑰	デモにはモデルも API キーも不要です	La demo no requiere un modelo ni una clave API	La démo ne requiert ni modèle ni clé API	Die Demo benötigt weder Modell noch API-Schlüssel
+用量随现有账号结算	Usage is billed to your existing account	用量由現有帳號結算	使用量は既存アカウントに請求されます	El uso se factura a tu cuenta actual	L’utilisation est facturée au compte existant	Die Nutzung wird über dein bestehendes Konto abgerechnet
+使用回环上的本机模型	Uses a local model over loopback	使用回送介面上的本機模型	ループバック経由でローカルモデルを使用します	Usa un modelo local por la interfaz de bucle local	Utilise un modèle local via l’interface de bouclage	Verwendet ein lokales Modell über die Loopback-Schnittstelle
+定时	Schedule	排程	予定	Agenda	Planning	Zeitplan
+额度	Usage	額度	使用量	Uso	Utilisation	Nutzung
+后台报错	Error alerts	背景錯誤	エラー通知	Alertas de errores	Alertes d’erreur	Fehlerhinweise
+SSH 终端	SSH terminal	SSH 終端機	SSH ターミナル	Terminal SSH	Terminal SSH	SSH-Terminal
+从手机接回电脑上的对话、改动和确认请求。	Resume desktop chats, changes, and approvals from your phone.	從手機接續電腦上的對話、變更與確認要求。	スマートフォンから PC の会話、変更、承認を引き継げます。	Retoma chats, cambios y aprobaciones del equipo desde el teléfono.	Reprenez les conversations, les modifications et les validations de l’ordinateur sur votre téléphone.	Setze Chats, Änderungen und Freigaben vom Computer auf deinem Smartphone fort.
+输入消息 · / 命令 · @ 文件	Message · / command · @ file	輸入訊息 · / 指令 · @ 檔案	メッセージ · / コマンド · @ ファイル	Mensaje · / comando · @ archivo	Message · / commande · @ fichier	Nachricht · / Befehl · @ Datei
+电脑桌面桥 · HTTPS	Desktop bridge · HTTPS	電腦桌面橋 · HTTPS	デスクトップブリッジ · HTTPS	Puente de escritorio · HTTPS	Pont de bureau · HTTPS	Desktop-Bridge · HTTPS
+本机 PRoot · 回环	Local PRoot · loopback	本機 PRoot · 回送	ローカル PRoot · ループバック	PRoot local · bucle local	PRoot local · bouclage	Lokales PRoot · Loopback
+SSH 转发 · 回环	SSH forwarding · loopback	SSH 轉送 · 回送	SSH 転送 · ループバック	Reenvío SSH · bucle local	Redirection SSH · bouclage	SSH-Weiterleitung · Loopback
+当前后端未提供	Unavailable on this backend	目前後端未提供	現在のバックエンドでは利用できません	No disponible en este backend	Indisponible sur ce service	In diesem Backend nicht verfügbar
+当前模型使用默认推理强度。	This model uses the default reasoning effort.	目前模型使用預設推理強度。	このモデルは既定の推論強度を使用します。	Este modelo usa el esfuerzo de razonamiento predeterminado.	Ce modèle utilise l’effort de raisonnement par défaut.	Dieses Modell verwendet die Standard-Denktiefe.
+启用角色后可查看可用档位。	Enable the character to see available levels.	啟用角色即可查看可用等級。	キャラクターを有効にすると利用可能なレベルが表示されます。	Activa el personaje para ver los niveles disponibles.	Activez le personnage pour voir les niveaux disponibles.	Aktiviere den Charakter, um verfügbare Stufen zu sehen.
+启用	Enable	啟用	有効にする	Activar	Activer	Aktivieren
+已选用	Selected	已選用	選択済み	Seleccionado	Sélectionné	Ausgewählt
+没有改动	No changes	沒有變更	変更なし	Sin cambios	Aucune modification	Keine Änderungen
+读取中…	Loading…	載入中…	読み込み中…	Cargando…	Chargement…	Wird geladen…
+重试	Retry	重試	再試行	Reintentar	Réessayer	Erneut versuchen
+当前没有可用产物。	No artifacts are available.	目前沒有可用產物。	利用可能な成果物がありません。	No hay resultados disponibles.	Aucun livrable disponible.	Keine Artefakte verfügbar.
+当前没有可审查的改动。	No changes to review.	目前沒有可審查的變更。	レビューする変更がありません。	No hay cambios que revisar.	Aucune modification à vérifier.	Keine Änderungen zu prüfen.
+当前没有已共享的工作区文件。	No workspace files are shared.	目前沒有共用的工作區檔案。	共有された作業ファイルはありません。	No hay archivos compartidos.	Aucun fichier de travail partagé.	Keine Arbeitsdateien freigegeben.
+没有匹配的文件。	No matching files.	沒有符合的檔案。	一致するファイルがありません。	No hay archivos que coincidan.	Aucun fichier correspondant.	Keine passenden Dateien.
+音视频	Audio and video	音訊與影片	音声と動画	Audio y vídeo	Audio et vidéo	Audio und Video
+文档与安装包	Documents and installers	文件與安裝套件	ドキュメントとインストーラー	Documentos e instaladores	Documents et programmes d’installation	Dokumente und Installationspakete
+代码与文本	Code and text	程式碼與文字	コードとテキスト	Código y texto	Code et texte	Code und Text
+新建本机任务	New local task	新增本機任務	ローカルタスクを作成	Nueva tarea local	Nouvelle tâche locale	Neue lokale Aufgabe
+添加本地任务	Add local task	新增本機任務	ローカルタスクを追加	Añadir tarea local	Ajouter une tâche locale	Lokale Aufgabe hinzufügen
+提示词	Prompt	提示詞	プロンプト	Indicación	Invite	Prompt
+延迟（分钟）	Delay (minutes)	延遲（分鐘）	遅延（分）	Retraso (minutos)	Délai (minutes)	Verzögerung (Minuten)
+重复间隔（分钟，0 为一次）	Repeat interval (minutes, 0 for once)	重複間隔（分鐘，0 為一次）	繰り返し間隔（分、0 は一度のみ）	Intervalo de repetición (minutos, 0 para una vez)	Intervalle de répétition (minutes, 0 pour une fois)	Wiederholungsintervall (Minuten, 0 für einmalig)
+保存定时任务	Save scheduled task	儲存排程任務	タスクの予定を保存	Guardar tarea programada	Enregistrer la tâche planifiée	Geplante Aufgabe speichern
+还没有定时任务。	No scheduled tasks yet.	目前沒有排程任務。	予定されたタスクはまだありません。	Aún no hay tareas programadas.	Aucune tâche planifiée pour le moment.	Noch keine geplanten Aufgaben.
+提交回答	Submit answer	提交回答	回答を送信	Enviar respuesta	Envoyer la réponse	Antwort senden
+中断	Interrupt	中斷	中断	Interrumpir	Interrompre	Unterbrechen
+环月	Moon ring	環月	月の輪	Anillo lunar	Anneau lunaire	Mondring
+携云	Cloud companion	攜雲	雲のおとも	Compañera nube	Nuage compagnon	Wolkenbegleiter
+矿晶	Crystal	礦晶	鉱石の結晶	Cristal	Cristal	Kristall
+提灯	Lantern	提燈	ランタン	Farol	Lanterne	Laterne
+星罗盘	Star compass	星羅盤	星のコンパス	Brújula estelar	Boussole stellaire	Sternkompass
+浅芋紫 · 月亮与星尘	Lavender · Moon and stardust	淺芋紫 · 月亮與星塵	ラベンダー · 月と星くず	Lavanda · Luna y polvo estelar	Lavande · Lune et poussière d’étoiles	Lavendel · Mond und Sternenstaub
+薄荷 · 云朵与晨露	Mint · Clouds and morning dew	薄荷 · 雲朵與晨露	ミント · 雲と朝露	Menta · Nubes y rocío	Menthe · Nuages et rosée	Minze · Wolken und Morgentau
+开心果绿 · 口袋里的宝石	Pistachio · A gem in your pocket	開心果綠 · 口袋裡的寶石	ピスタチオ · ポケットの宝石	Pistacho · Una gema en el bolsillo	Pistache · Un joyau dans la poche	Pistazie · Ein Edelstein in der Tasche
+杏桃 · 暖灯与毛线	Apricot · Warm light and yarn	杏桃 · 暖燈與毛線	アプリコット · 暖かな灯りと毛糸	Albaricoque · Luz cálida y lana	Abricot · Lumière chaude et laine	Aprikose · Warmes Licht und Wolle
+晴蓝 · 星星与风	Sky blue · Stars and wind	晴藍 · 星星與風	空色 · 星と風	Azul cielo · Estrellas y viento	Bleu ciel · Étoiles et vent	Himmelblau · Sterne und Wind
+极简	Minimal	極簡	最小	Mínimo	Minimal	Minimal
+轻量	Low	輕量	低	Bajo	Faible	Niedrig
+均衡	Medium	均衡	中	Medio	Moyen	Mittel
+深入	High	深入	高	Alto	Élevé	Hoch
+最高	Maximum	最高	最大	Máximo	Maximum	Maximum
+待执行	Scheduled	待執行	実行待ち	Programado	Planifié	Geplant
+失败	Failed	失敗	失敗	Falló	Échec	Fehlgeschlagen
+状态未知	Unknown status	狀態不明	不明な状態	Estado desconocido	État inconnu	Unbekannter Status
+没有共享文件。	No shared files.	沒有共用檔案。	共有ファイルがありません。	No hay archivos compartidos.	Aucun fichier partagé.	Keine freigegebenen Dateien.
+上一级	Parent folder	上一層	親フォルダー	Carpeta superior	Dossier parent	Übergeordneter Ordner
+产物已保存	Artifact saved	產物已儲存	成果物を保存しました	Resultado guardado	Livrable enregistré	Artefakt gespeichert
+用系统打开	Open with another app	用系統開啟	外部アプリで開く	Abrir con otra aplicación	Ouvrir avec une autre application	Mit anderer App öffnen
+播放 / 暂停	Play / pause	播放 / 暫停	再生 / 一時停止	Reproducir / pausar	Lecture / pause	Abspielen / pausieren
+移除任务？	Remove this task?	移除任務？	タスクを削除しますか？	¿Quitar esta tarea?	Supprimer cette tâche ?	Diese Aufgabe entfernen?
+任务说明	Task description	任務說明	タスクの説明	Descripción de la tarea	Description de la tâche	Aufgabenbeschreibung
+多少分钟后运行	Delay in minutes	多少分鐘後執行	何分後に実行するか	Retraso en minutos	Délai en minutes	Verzögerung in Minuten
+请输入有效分钟数	Enter a valid number of minutes	請輸入有效分鐘數	有効な分数を入力してください	Introduce un número válido de minutos	Saisissez un nombre de minutes valide	Gib eine gültige Minutenzahl ein
+请先连接桥接。	Connect to the bridge first.	請先連線橋接。	先にブリッジに接続してください。	Conecta primero el puente.	Connectez d’abord le pont.	Verbinde zuerst die Bridge.
+连接失败	Connection failed	連線失敗	接続に失敗しました	Error de conexión	Échec de la connexion	Verbindung fehlgeschlagen
+连接中断	Connection lost	連線中斷	接続が切断されました	Conexión perdida	Connexion perdue	Verbindung verloren
+暂无内容	No content yet	暫無內容	コンテンツはまだありません	Aún no hay contenido	Aucun contenu pour le moment	Noch keine Inhalte
+演示数据	Demo data	示範資料	デモデータ	Datos de demostración	Données de démonstration	Demodaten
+最近一轮	Latest turn	最近一輪	最新のターン	Último turno	Dernier tour	Letzter Durchgang
+最近一轮 · 演示数据	Latest turn · Demo data	最近一輪 · 示範資料	最新ターン · デモデータ	Último turno · Datos de demostración	Dernier tour · Données de démonstration	Letzter Durchgang · Demodaten

@@ -14,6 +14,7 @@ import android.text.TextWatcher;
 import android.text.InputType;
 import android.text.method.ScrollingMovementMethod;
 import android.view.ViewGroup;
+import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -38,17 +39,17 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService requests = Executors.newFixedThreadPool(2);
-    private LinearLayout root, messages, cards, suggestions, profiles;
+    private LinearLayout root, messages, cards, suggestions, profiles, plan;
     private ScrollView history;
-    private TextView status, warning, taskStatus;
+    private TextView status, warning, taskStatus, sessionCount;
     private LinearLayout runtime, welcome, dock;
     private boolean runtimeExpanded;
     private AstueLook look;
     private UiStrings strings;
     private EditText address, token, prompt;
     private Spinner mode, model, effort;
-    private Button send, exportButton;
-    private ImageButton roleTrigger;
+    private Button exportButton, welcomeAction;
+    private ImageButton roleTrigger, send;
     private android.widget.ImageView navigator;
     private ScrollView suggestionPane;
     private int activeRole;
@@ -57,10 +58,11 @@ public final class MainActivity extends Activity {
     private JSONObject snapshot;
     private JSONArray fileIndex = new JSONArray();
     private String revision = "", selectedSkill = "", selectedArtifact = "";
-    private String cardsSignature = "", modelsSignature = "";
-    private boolean resumed, polling;
+    private String cardsSignature = "", modelsSignature = "", planSignature = "";
+    private boolean resumed, polling, planExpanded;
     private int epoch;
     private final ArrayList<JSONObject> availableModels = new ArrayList<>();
+    private final LinkedHashMap<String, MessageCard> messageCards = new LinkedHashMap<>();
 
     @Override public void onCreate(Bundle bundle) {
         var preferences = getPreferences(MODE_PRIVATE);
@@ -98,7 +100,8 @@ public final class MainActivity extends Activity {
         LinearLayout top = row(root);
         top.setGravity(android.view.Gravity.CENTER_VERTICAL);
         top.setPadding(dp(8), dp(6), dp(8), dp(6));
-        top.setBackground(look.raised());
+        top.setBackground(look.raised(25, look.chat));
+        top.setElevation(dp(1));
         android.widget.ImageView logo = new android.widget.ImageView(this);
         logo.setImageResource(R.drawable.astue_mark);
         top.addView(logo, new LinearLayout.LayoutParams(dp(39), dp(39)));
@@ -107,9 +110,12 @@ public final class MainActivity extends Activity {
         top.addView(wordmark, new LinearLayout.LayoutParams(0, -2, 1));
         TextView title = label(wordmark, "Astue", 23);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        title.setLetterSpacing(-.04f);
+        title.setLetterSpacing(-.045f);
+        title.setMaxLines(1);
         status = label(wordmark, "等待连接", 11);
         status.setTextColor(look.secondary);
+        status.setMaxLines(1);
+        status.setEllipsize(android.text.TextUtils.TruncateAt.END);
         Button connect = button(top, "连接", this::connectDialog);
         primary(connect);
         roleTrigger = new ImageButton(this);
@@ -120,7 +126,7 @@ public final class MainActivity extends Activity {
         avatarSize.setMargins(dp(2), 0, dp(2), 0);
         top.addView(roleTrigger, avatarSize);
         refreshRoleMark();
-        button(top, "运行", this::toggleRuntime);
+        iconButton(top, AstueIcon.Mark.TUNE, "运行面板", this::toggleRuntime, false);
 
         runtime = column();
         runtime.setPadding(dp(9), dp(7), dp(9), dp(5));
@@ -161,8 +167,8 @@ public final class MainActivity extends Activity {
         });
 
         LinearLayout stage = column();
-        stage.setBackground(look.surface(look.glass, 21));
-        stage.setPadding(dp(9), dp(8), dp(9), dp(7));
+        stage.setBackground(look.surface(look.glass, 24));
+        stage.setPadding(dp(10), dp(9), dp(10), dp(8));
         LinearLayout.LayoutParams stageParams = new LinearLayout.LayoutParams(-1, 0, 1);
         stageParams.topMargin = dp(8);
         stageParams.bottomMargin = dp(7);
@@ -172,6 +178,7 @@ public final class MainActivity extends Activity {
         stageHeader.setGravity(android.view.Gravity.CENTER_VERTICAL);
         TextView heading = label(stageHeader, "任务接续", 23);
         heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        heading.setMaxLines(2);
         heading.setPadding(dp(2), dp(1), 0, dp(5));
         heading.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
         taskStatus = label(stageHeader, "等待连接", 11);
@@ -180,8 +187,17 @@ public final class MainActivity extends Activity {
         taskStatus.setBackground(look.surface(look.tile, 13));
 
         LinearLayout sessionTools = row(stage);
-        button(sessionTools, "产物", () -> files(true));
+        sessionTools.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        sessionCount = label(sessionTools, "对话", 12);
+        sessionCount.setTextColor(look.secondary);
+        sessionCount.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        Button artifactShortcut = button(sessionTools, "产物", () -> files(true));
+        artifactShortcut.setCompoundDrawablesRelative(icon(AstueIcon.Mark.ARTIFACTS, look.primary, 16), null, null, null);
+        artifactShortcut.setCompoundDrawablePadding(dp(5));
         exportButton = button(sessionTools, "导出 Markdown", this::exportSession);
+        exportButton.setMaxLines(1);
+        exportButton.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        exportButton.setMaxWidth(dp(145));
         exportButton.setEnabled(false);
 
         warning = label(stage, "", 13);
@@ -192,27 +208,37 @@ public final class MainActivity extends Activity {
 
         history = new ScrollView(this);
         history.setFillViewport(false);
+        history.setClipToPadding(false);
+        history.setVerticalScrollBarEnabled(false);
+        history.setPadding(0, dp(5), 0, dp(8));
         LinearLayout content = column();
         welcome = column();
-        welcome.setPadding(dp(13), dp(12), dp(13), dp(9));
-        welcome.setBackground(look.raised());
+        welcome.setPadding(dp(15), dp(17), dp(10), dp(15));
+        welcome.setBackground(look.raised(22, Cast.TINT[activeRole]));
         LinearLayout overview = row(welcome);
         overview.setGravity(android.view.Gravity.CENTER_VERTICAL);
         LinearLayout copy = column();
         overview.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView intro = label(copy, "随时接续你的任务", 22);
+        TextView intro = label(copy, "随时接续你的任务", 24);
         intro.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        TextView help = label(copy, "从手机接回电脑上的对话、改动和确认请求。", 13);
+        intro.setLetterSpacing(-.025f);
+        TextView help = label(copy, "从手机接回电脑上的对话、改动和确认请求。", 14);
+        help.setLineSpacing(dp(1), 1.12f);
+        help.setPadding(0, dp(5), 0, dp(7));
         help.setTextColor(look.secondary);
-        primary(button(copy, "连接工作区", this::connectDialog));
+        welcomeAction = button(copy, "连接工作区", this::startConversation);
+        primary(welcomeAction);
         navigator = new android.widget.ImageView(this);
         navigator.setImageResource(Cast.ART[activeRole]);
         navigator.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         navigator.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        overview.addView(navigator, new LinearLayout.LayoutParams(dp(103), dp(123)));
+        overview.addView(navigator, new LinearLayout.LayoutParams(dp(106), dp(141)));
         content.addView(welcome);
+        plan = column();
+        plan.setVisibility(View.GONE);
         messages = column();
         cards = column();
+        content.addView(plan);
         content.addView(messages);
         content.addView(cards);
         history.addView(content);
@@ -227,15 +253,16 @@ public final class MainActivity extends Activity {
         suggestionPane.setVisibility(TextView.GONE);
         LinearLayout composer = row(stage);
         composer.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        composer.setPadding(dp(4), dp(1), dp(4), dp(1));
-        composer.setBackground(look.raised());
+        composer.setPadding(dp(6), dp(3), dp(5), dp(3));
+        composer.setBackground(look.raised(25, look.chat));
+        composer.setElevation(dp(2));
         prompt = input("输入消息 · / 命令 · @ 文件");
         prompt.setBackgroundColor(0x00000000);
-        prompt.setPadding(dp(6), dp(8), dp(4), dp(8));
+        prompt.setPadding(dp(9), dp(10), dp(7), dp(10));
+        prompt.setMinHeight(dp(44));
         prompt.setMaxLines(4);
         composer.addView(prompt, new LinearLayout.LayoutParams(0, -2, 1));
-        send = button(composer, "发送", this::send);
-        primary(send);
+        send = iconButton(composer, AstueIcon.Mark.SEND, "发送", this::send, true);
         prompt.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             public void onTextChanged(CharSequence s, int start, int before, int count) { suggest(s.toString()); }
@@ -244,18 +271,27 @@ public final class MainActivity extends Activity {
 
         dock = row(root);
         dock.setPadding(dp(3), dp(3), dp(3), dp(3));
-        dock.setBackground(look.raised());
-        dockItem(dock, "✦", "对话", () -> history.post(() -> history.fullScroll(ScrollView.FOCUS_DOWN)));
-        dockItem(dock, "▤", "文件", () -> files(false));
-        dockItem(dock, "±", "改动", () -> request("diff", null, result ->
+        dock.setBackground(look.raised(25, look.chat));
+        dock.setElevation(dp(2));
+        dockItem(dock, AstueIcon.Mark.CHAT, "对话", () -> history.post(this::scrollToLatest));
+        dockItem(dock, AstueIcon.Mark.FOLDER, "文件", () -> files(false));
+        dockItem(dock, AstueIcon.Mark.DIFF, "改动", () -> request("diff", null, result ->
                 viewer("Git Diff", snapshot != null && !snapshot.optString("diff").isEmpty() ?
                         snapshot.optString("diff") : result.optString("diff", "没有改动"))));
-        dockItem(dock, "◇", "产物", () -> files(true));
-        dockItem(dock, "◷", "定时", () -> request("schedule", null, this::schedule));
+        dockItem(dock, AstueIcon.Mark.ARTIFACTS, "产物", () -> files(true));
+        dockItem(dock, AstueIcon.Mark.CLOCK, "定时", () -> request("schedule", null, this::schedule));
 
         client = ErrorMonitor.client;
         send.setEnabled(client != null);
+        send.setAlpha(send.isEnabled() ? 1f : .45f);
         if (bundle != null) prompt.setText(bundle.getString("draft", ""));
+    }
+
+    private void startConversation() {
+        if (client == null) { connectDialog(); return; }
+        prompt.requestFocus();
+        android.view.inputmethod.InputMethodManager keyboard = getSystemService(android.view.inputmethod.InputMethodManager.class);
+        keyboard.showSoftInput(prompt, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
     }
 
     private void toggleRuntime() {
@@ -310,15 +346,21 @@ public final class MainActivity extends Activity {
         return spinner;
     }
 
-    private void dockItem(LinearLayout parent, String glyph, String text, Runnable action) {
-        Button control = button(parent, glyph + "\n" + tr(text), action);
+    private void dockItem(LinearLayout parent, AstueIcon.Mark mark, String text, Runnable action) {
+        boolean current = "对话".equals(text);
+        Button control = button(parent, text, action);
         control.setContentDescription(tr(text));
-        control.setTextSize(12);
+        control.setTextSize(10);
+        control.setMaxLines(2);
+        control.setPadding(dp(2), dp(4), dp(2), dp(3));
+        control.setCompoundDrawables(null, icon(mark, current ? look.primary : look.secondary, 20), null, null);
+        control.setCompoundDrawablePadding(dp(2));
         control.setGravity(android.view.Gravity.CENTER);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(48), 1);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(53), 1);
         params.setMargins(dp(1), 0, dp(1), 0);
         control.setLayoutParams(params);
-        if ("对话".equals(text)) look.interactive(control, look.chat, 12);
+        control.setSelected(current);
+        look.interactive(control, current ? look.chat : look.glass, 17);
     }
 
     private void primary(Button target) {
@@ -350,10 +392,15 @@ public final class MainActivity extends Activity {
                 getPreferences(MODE_PRIVATE).edit().putString("address", address.getText().toString().trim()).apply();
                 token.setText("");
                 snapshot = null;
-                revision = ""; cardsSignature = ""; modelsSignature = ""; epoch++;
+                revision = ""; cardsSignature = ""; modelsSignature = ""; planSignature = ""; epoch++;
                 fileIndex = new JSONArray(); selectedSkill = "";
-                messages.removeAllViews(); cards.removeAllViews();
+                messageCards.clear();
+                messages.removeAllViews(); cards.removeAllViews(); plan.removeAllViews();
+                plan.setVisibility(View.GONE);
+                welcome.setVisibility(View.VISIBLE);
+                sessionCount.setText(tr("对话"));
                 send.setEnabled(false);
+                send.setAlpha(.45f);
                 dialog.dismiss();
                 status.setText(tr("正在连接…"));
                 poll();
@@ -469,14 +516,21 @@ public final class MainActivity extends Activity {
             case "interrupted" -> "已暂停";
             default -> state.optString("status");
         };
-        status.setText(tr(modeName));
-        taskStatus.setText(tr(taskName));
+        textIfChanged(status, tr(modeName));
+        textIfChanged(taskStatus, tr(taskName));
+        int count = array(state, "messages").length();
+        textIfChanged(sessionCount, tr("对话") + (count == 0 ? "" : " · " + count));
+        textIfChanged(welcomeAction, tr("开始对话"));
         boolean failed = "failed".equals(state.optString("status"));
-        if (exportButton != null) exportButton.setEnabled(array(state, "messages").length() > 0);
-        taskStatus.setTextColor(failed ? look.dangerText : look.secondary);
-        taskStatus.setBackground(look.surface(failed ? look.danger : look.tile, 13));
+        exportButton.setEnabled(count > 0);
+        if (!Boolean.valueOf(failed).equals(taskStatus.getTag())) {
+            taskStatus.setTextColor(failed ? look.dangerText : look.secondary);
+            taskStatus.setBackground(look.surface(failed ? look.danger : look.tile, 13));
+            taskStatus.setTag(failed);
+        }
         showError(state.optString("error"));
         send.setEnabled(!state.optString("status").equals("running"));
+        send.setAlpha(send.isEnabled() ? 1f : .45f);
     }
 
     private void render(JSONObject state) {
@@ -489,49 +543,14 @@ public final class MainActivity extends Activity {
                 && Long.parseLong(next.substring(nextColon + 1)) < Long.parseLong(revision.substring(oldColon + 1))) return;
         revision = next;
         snapshot = state;
-        updateStatus(state);
         boolean bottom = history.getChildAt(0).getBottom() <= history.getHeight() + history.getScrollY() + dp(60);
-        messages.removeAllViews();
-        JSONArray steps = array(state, "plan");
-        for (int i = 0; i < steps.length(); i++) {
-            JSONObject step = steps.optJSONObject(i);
-            label(messages, step.optString("status") + " · " + step.optString("step"), 13);
-        }
+        ScrollAnchor anchor = bottom ? null : captureScrollAnchor();
+        updateStatus(state);
+        updatePlan(array(state, "plan"));
         JSONArray conversation = array(state, "messages");
-        welcome.setVisibility(TextView.GONE);
-        for (int i = 0; i < conversation.length(); i++) {
-            JSONObject message = conversation.optJSONObject(i);
-            String name = switch (message.optString("type")) {
-                case "userMessage" -> "你"; case "agentMessage" -> "助手"; case "plan" -> "计划";
-                case "fileChange" -> "改动"; case "commandExecution" -> "执行";
-                default -> message.optString("type");
-            };
-            TextView item = label(messages, tr(name) + "\n" + message.optString("text"), 15);
-            if (name.equals("助手")) {
-                item.setText(RichText.format("**" + tr("助手") + "**\n" + message.optString("text")));
-            }
-            item.setTextIsSelectable(true);
-            item.setPadding(dp(9), dp(6), dp(9), dp(10));
-            item.setLineSpacing(dp(2), 1.08f);
-            if (name.equals("你") || name.equals("执行")) item.setBackground(look.surface(look.chat, 15));
-            LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) item.getLayoutParams();
-            params.bottomMargin = dp(6);
-            if (name.equals("你")) params.leftMargin = dp(23);
-            else params.rightMargin = dp(10);
-            if (name.equals("助手")) {
-                LinearLayout actions = row(messages);
-                actions.setGravity(android.view.Gravity.END);
-                String original = message.optString("text");
-                button(actions, "复制", () -> {
-                    android.content.ClipboardManager clipboard = getSystemService(android.content.ClipboardManager.class);
-                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Astue", original));
-                    if (Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(this, "已复制", android.widget.Toast.LENGTH_SHORT).show();
-                });
-                phoneProposal(original);
-            }
-        }
-        if (bottom) history.post(() -> history.fullScroll(ScrollView.FOCUS_DOWN));
         JSONArray nextCards = array(state, "cards");
+        welcome.setVisibility(conversation.length() == 0 && nextCards.length() == 0 ? View.VISIBLE : View.GONE);
+        syncConversation(conversation);
         if (!nextCards.toString().equals(cardsSignature)) {
             cardsSignature = nextCards.toString();
             cards.removeAllViews();
@@ -554,37 +573,210 @@ public final class MainActivity extends Activity {
             model.setSelection(selection);
             efforts(); refreshProfiles();
         }
+        int scrollBeforeLayout = history.getScrollY();
+        history.post(() -> {
+            if (!revision.equals(next) || scrollBeforeLayout != history.getScrollY()) return;
+            if (bottom) scrollToLatest();
+            else if (anchor != null) {
+                MessageCard target = messageCards.get(anchor.id());
+                if (target != null) history.scrollTo(0, messages.getTop() + target.panel.getTop() + anchor.offset());
+            }
+        });
+    }
+
+    private record ScrollAnchor(String id, int offset) {}
+
+    private ScrollAnchor captureScrollAnchor() {
+        int scroll = history.getScrollY() - messages.getTop();
+        for (int i = 0; i < messages.getChildCount(); i++) {
+            View child = messages.getChildAt(i);
+            if (child.getBottom() > scroll && scroll >= 0)
+                return new ScrollAnchor((String) child.getTag(), scroll - child.getTop());
+        }
+        return null;
+    }
+
+    private void scrollToLatest() {
+        history.scrollTo(0, history.getChildAt(0).getBottom() - history.getHeight() + history.getPaddingBottom());
+    }
+
+    private void syncConversation(JSONArray conversation) {
+        var entries = new LinkedHashMap<String, JSONObject>();
+        for (int i = 0; i < conversation.length(); i++) {
+            JSONObject item = conversation.optJSONObject(i);
+            if (item != null && !item.optString("id").isEmpty()) entries.put(item.optString("id"), item);
+        }
+        var iterator = messageCards.entrySet().iterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            if (!entries.containsKey(entry.getKey())) {
+                messages.removeView(entry.getValue().panel);
+                iterator.remove();
+            }
+        }
+        int position = 0;
+        for (var entry : entries.entrySet()) {
+            String id = entry.getKey();
+            JSONObject data = entry.getValue();
+            String type = data.optString("type");
+            MessageCard card = messageCards.get(id);
+            if (card == null || !card.type.equals(type)) {
+                if (card != null) messages.removeView(card.panel);
+                card = new MessageCard(id, type);
+                messageCards.put(id, card);
+            }
+            if (messages.getChildAt(position) != card.panel) {
+                messages.removeView(card.panel);
+                messages.addView(card.panel, position, card.layout);
+            }
+            card.update(data.optString("text"));
+            position++;
+        }
+    }
+
+    private final class MessageCard {
+        final String type;
+        final LinearLayout panel = column();
+        final LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(-1, -2);
+        final TextView body;
+        final LinearLayout proposals;
+        String text;
+
+        MessageCard(String id, String kind) {
+            type = kind;
+            boolean user = "userMessage".equals(kind);
+            boolean assistant = "agentMessage".equals(kind);
+            boolean command = "commandExecution".equals(kind);
+            panel.setTag(id);
+            panel.setPadding(dp(12), dp(9), dp(12), dp(8));
+            panel.setBackground(look.surface(user ? look.chat : assistant ? look.glass : look.tile, 18));
+            layout.setMargins(dp(user ? 30 : 1), dp(3), dp(user ? 1 : 9), dp(7));
+            String name = switch (kind) {
+                case "userMessage" -> "你"; case "agentMessage" -> "助手"; case "plan" -> "计划";
+                case "fileChange" -> "改动"; case "commandExecution" -> "终端";
+                default -> kind;
+            };
+            LinearLayout header = row(panel);
+            header.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            TextView title = label(header, name, 12);
+            title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            title.setTextColor(user || assistant ? look.primary : look.secondary);
+            title.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+            if (command) {
+                title.setCompoundDrawablesRelative(icon(AstueIcon.Mark.COMMAND, look.secondary, 16), null, null, null);
+                title.setCompoundDrawablePadding(dp(6));
+            }
+            if (assistant) iconButton(header, AstueIcon.Mark.COPY, "复制", this::copy, false);
+            body = label(panel, "", command ? 13 : 15);
+            body.setLineSpacing(dp(2), 1.14f);
+            body.setPadding(0, dp(4), 0, 0);
+            body.setTextIsSelectable(true);
+            if (command) body.setTypeface(Typeface.MONOSPACE);
+            proposals = column();
+            panel.addView(proposals);
+        }
+
+        void update(String value) {
+            if (value.equals(text)) return;
+            text = value;
+            boolean assistant = "agentMessage".equals(type);
+            body.setText(assistant ? RichText.format(value) : value);
+            if (assistant && (value.contains("astue-action") || proposals.getChildCount() > 0)) {
+                proposals.removeAllViews();
+                phoneProposal(proposals, value);
+            }
+        }
+
+        private void copy() {
+            if (text == null) return;
+            android.content.ClipboardManager clipboard = getSystemService(android.content.ClipboardManager.class);
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Astue", text));
+            if (Build.VERSION.SDK_INT < 33)
+                android.widget.Toast.makeText(MainActivity.this, tr("已复制"), android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void updatePlan(JSONArray steps) {
+        String signature = steps.toString();
+        if (signature.equals(planSignature)) return;
+        planSignature = signature;
+        plan.removeAllViews();
+        plan.setVisibility(steps.length() == 0 ? View.GONE : View.VISIBLE);
+        if (steps.length() == 0) return;
+        plan.setPadding(dp(6), dp(3), dp(6), dp(8));
+        plan.setBackground(look.surface(look.tile, 15));
+        int complete = 0;
+        LinearLayout details = column();
+        details.setPadding(dp(8), dp(4), dp(8), dp(2));
+        for (int i = 0; i < steps.length(); i++) {
+            JSONObject step = steps.optJSONObject(i);
+            if (step == null) continue;
+            String state = step.optString("status");
+            if (state.equals("completed")) complete++;
+            String caption = switch (state) {
+                case "completed" -> "已完成"; case "inProgress" -> "进行中"; default -> "待执行";
+            };
+            TextView item = label(details, "", 13);
+            item.setText(tr(caption) + "  ·  " + step.optString("step"));
+            item.setPadding(0, dp(3), 0, dp(4));
+        }
+        Button toggle = button(plan, tr("执行计划") + "  " + complete + "/" + steps.length(), () -> {
+            planExpanded = !planExpanded;
+            details.setVisibility(planExpanded ? View.VISIBLE : View.GONE);
+        });
+        toggle.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
+        toggle.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+        android.widget.ProgressBar progress = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(steps.length());
+        progress.setProgress(complete);
+        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(look.primary));
+        progress.setContentDescription(tr("执行计划"));
+        LinearLayout.LayoutParams track = new LinearLayout.LayoutParams(-1, dp(5));
+        track.setMargins(dp(8), 0, dp(8), 0);
+        plan.addView(progress, track);
+        details.setVisibility(planExpanded ? View.VISIBLE : View.GONE);
+        plan.addView(details);
     }
 
     private void card(JSONObject card) {
-        TextView head = label(cards, card.optString("title") + "\n" + card.optString("text"), 14);
-        head.setTextIsSelectable(true);
-        head.setPadding(dp(10), dp(8), dp(10), dp(8));
-        head.setBackground(look.surface(look.light, 13));
+        LinearLayout panel = column();
+        panel.setBackground(look.surface(look.light, 17));
+        panel.setPadding(dp(11), dp(9), dp(11), dp(8));
+        LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(-1, -2);
+        layout.topMargin = dp(6);
+        cards.addView(panel, layout);
+        TextView head = label(panel, card.optString("kind").equals("question") ? "需要你的回答" : "待确认", 14);
+        head.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        TextView detail = label(panel, "", 13);
+        String body = card.optString("text");
+        detail.setText(body.isEmpty() ? card.optString("title") : body);
+        detail.setTextIsSelectable(true);
+        detail.setPadding(0, dp(4), 0, dp(4));
         Map<String, EditText> inputs = new LinkedHashMap<>();
         if (card.optString("kind").equals("question")) {
             JSONArray questions = array(card, "questions");
             for (int i = 0; i < questions.length(); i++) {
                 JSONObject q = questions.optJSONObject(i);
-                label(cards, q.optString("question"), 14);
+                label(panel, q.optString("question"), 14);
                 EditText answer = input("你的回答");
-                cards.addView(answer);
+                panel.addView(answer);
                 inputs.put(q.optString("id"), answer);
-                LinearLayout choices = row(cards);
+                LinearLayout choices = new HorizontalScrollViewBuilder().add(panel);
                 JSONArray options = array(q, "options");
                 for (int j = 0; j < options.length(); j++) {
                     String option = options.optJSONObject(j).optString("label");
                     button(choices, option, () -> answer.setText(option));
                 }
             }
-            button(cards, "提交回答", () -> submitCard(card, "", inputs));
+            primary(button(panel, "提交回答", () -> submitCard(card, "", inputs)));
         } else {
-            LinearLayout choices = row(cards);
+            LinearLayout choices = new HorizontalScrollViewBuilder().add(panel);
             JSONArray options = array(card, "options");
             for (int i = 0; i < options.length(); i++) {
                 String option = options.optString(i);
-                button(choices, switch (option) { case "accept" -> "同意一次"; case "decline" -> "拒绝";
+                Button choice = button(choices, switch (option) { case "accept" -> "同意一次"; case "decline" -> "拒绝";
                     default -> "中断"; }, () -> submitCard(card, option, inputs));
+                if ("accept".equals(option)) primary(choice);
             }
         }
     }
@@ -673,7 +865,8 @@ public final class MainActivity extends Activity {
             LinearLayout content = column();
             content.setPadding(dp(12), dp(9), dp(12), dp(11));
             content.setBackground(look.raised());
-            label(content, "交付产物 · " + list.length(), 21).setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            content.setFocusableInTouchMode(true);
+            label(content, tr("交付产物") + " · " + list.length(), 22).setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             Map<String, ArrayList<String>> categories = new LinkedHashMap<>();
             for (int i = 0; i < list.length(); i++) {
                 String file = list.optString(i);
@@ -682,18 +875,103 @@ public final class MainActivity extends Activity {
                         : file.matches("(?i).*\\.(apk|pdf|docx?|xlsx?|pptx?|wps)$") ? "文档与安装包" : "代码与文本";
                 categories.computeIfAbsent(group, name -> new ArrayList<>()).add(file);
             }
+            EditText search = input("搜索产物");
+            search.setSingleLine(true);
+            content.addView(search);
+            LinearLayout results = column();
+            content.addView(results);
             android.app.Dialog picker = sheet(content);
-            for (Map.Entry<String, ArrayList<String>> group : categories.entrySet()) {
-                label(content, group.getKey() + " · " + group.getValue().size(), 12).setTextColor(look.secondary);
-                for (String file : group.getValue()) {
-                    Button item = button(content, file + "\n保存或预览", () -> { picker.dismiss(); save(file); });
-                    item.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
-                    item.setMaxLines(2);
-                    item.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    item.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(48)));
+            content.requestFocus();
+            renderArtifacts(results, categories, "", picker);
+            search.addTextChangedListener(new TextWatcher() {
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    renderArtifacts(results, categories, s.toString().trim().toLowerCase(java.util.Locale.ROOT), picker);
                 }
-            }
+                public void afterTextChanged(Editable e) {}
+            });
             button(content, "关闭", picker::dismiss);
+        });
+    }
+
+    private void renderArtifacts(LinearLayout results, Map<String, ArrayList<String>> categories,
+                                 String search, android.app.Dialog picker) {
+        results.removeAllViews();
+        for (Map.Entry<String, ArrayList<String>> group : categories.entrySet()) {
+            ArrayList<String> matches = new ArrayList<>();
+            for (String file : group.getValue()) if (file.toLowerCase(java.util.Locale.ROOT).contains(search)) matches.add(file);
+            if (matches.isEmpty()) continue;
+            TextView heading = label(results, tr(group.getKey()) + " · " + matches.size(), 12);
+            heading.setTextColor(look.secondary);
+            heading.setPadding(dp(3), dp(10), 0, dp(5));
+            boolean image = "图片".equals(group.getKey());
+            for (String file : matches) {
+                LinearLayout tile = row(results);
+                tile.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                tile.setPadding(dp(5), dp(4), dp(5), dp(4));
+                tile.setBackground(look.surface(look.glass, 15));
+                LinearLayout.LayoutParams tileSize = new LinearLayout.LayoutParams(-1, -2);
+                tileSize.bottomMargin = dp(5);
+                tile.setLayoutParams(tileSize);
+                TextView name = label(tile, "", 13);
+                name.setText(file);
+                name.setMaxLines(2);
+                name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+                name.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+                name.setCompoundDrawablesRelative(icon(AstueIcon.Mark.ARTIFACTS, look.primary, 18), null, null, null);
+                name.setCompoundDrawablePadding(dp(7));
+                if (image) button(tile, "预览", () -> previewImage(file));
+                else button(tile, "保存", () -> { picker.dismiss(); save(file); });
+            }
+        }
+        if (results.getChildCount() == 0) label(results, "没有匹配的文件。", 13);
+    }
+
+    private void previewImage(String file) {
+        BridgeClient peer = client;
+        if (peer == null) return;
+        LinearLayout content = column();
+        content.setPadding(dp(10), dp(10), dp(10), dp(6));
+        TextView loading = label(content, "读取中…", 14);
+        ImageView image = new ImageView(this);
+        image.setAdjustViewBounds(true);
+        image.setMaxHeight(getResources().getDisplayMetrics().heightPixels / 2);
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        image.setContentDescription(file);
+        content.addView(image, new LinearLayout.LayoutParams(-1, -2));
+        AlertDialog preview = new AlertDialog.Builder(this).setTitle(file).setView(content)
+                .setNegativeButton(tr("关闭"), null).setPositiveButton(tr("保存"), (dialog, button) -> save(file)).show();
+        preview.setOnDismissListener(dialog -> image.setImageDrawable(null));
+        requests.execute(() -> {
+            java.io.File temporary = null;
+            try {
+                temporary = java.io.File.createTempFile("astue-preview-", ".img", getCacheDir());
+                try (OutputStream output = new java.io.FileOutputStream(temporary)) {
+                    peer.download(file, output, 12L * 1024 * 1024);
+                }
+                var options = new android.graphics.BitmapFactory.Options();
+                options.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeFile(temporary.getPath(), options);
+                if (options.outWidth <= 0 || options.outHeight <= 0) throw new java.io.IOException("预览图片失败");
+                int longest = Math.max(options.outWidth, options.outHeight);
+                options.inSampleSize = 1;
+                while (longest / options.inSampleSize > 1600) options.inSampleSize *= 2;
+                options.inJustDecodeBounds = false;
+                android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeFile(temporary.getPath(), options);
+                if (bitmap == null) throw new java.io.IOException("预览图片失败");
+                ui.post(() -> {
+                    if (!preview.isShowing() || peer != client) { bitmap.recycle(); return; }
+                    loading.setVisibility(View.GONE);
+                    image.setImageBitmap(bitmap);
+                });
+            } catch (Exception error) {
+                ui.post(() -> {
+                    if (preview.isShowing()) loading.setText(tr("图片太大，请保存后打开".equals(error.getMessage())
+                            ? error.getMessage() : "预览图片失败"));
+                });
+            } finally {
+                if (temporary != null) temporary.delete();
+            }
         });
     }
 
@@ -925,6 +1203,7 @@ public final class MainActivity extends Activity {
         roleTrigger.setImageResource(Cast.ART[activeRole]);
         look.interactive(roleTrigger, Cast.TINT[activeRole], 22);
         if (navigator != null) navigator.setImageResource(Cast.ART[activeRole]);
+        if (welcome != null) welcome.setBackground(look.raised(22, Cast.TINT[activeRole]));
     }
 
     private void chooseCast(int index) {
@@ -1120,7 +1399,7 @@ public final class MainActivity extends Activity {
         dialog.show();
     }
 
-    private void phoneProposal(String text) {
+    private void phoneProposal(LinearLayout target, String text) {
         java.util.regex.Matcher marker = java.util.regex.Pattern
                 .compile("```astue-action\\s*\\n([\\s\\S]{1,2400}?)\\n```").matcher(text);
         if (!marker.find()) return;
@@ -1130,7 +1409,7 @@ public final class MainActivity extends Activity {
             String value = item.optString("text");
             if (!action.equals("wifi_settings") && !action.equals("share_text")) return;
             if (action.equals("share_text") && (value.trim().isEmpty() || value.length() > 1200)) return;
-            Button proposal = button(messages, action.equals("wifi_settings") ? "打开 Wi-Fi 设置的提议" : "分享文本的提议", () ->
+            Button proposal = button(target, action.equals("wifi_settings") ? "打开 Wi-Fi 设置的提议" : "分享文本的提议", () ->
                     new AlertDialog.Builder(this).setTitle(tr("执行手机动作？"))
                         .setMessage(action.equals("wifi_settings") ? "打开 Android 的 Wi-Fi 设置页。" : value)
                         .setNegativeButton(tr("取消"), null).setPositiveButton(tr("确认"), (view, which) -> {
@@ -1161,8 +1440,12 @@ public final class MainActivity extends Activity {
     }
 
     private void showError(String text) {
-        warning.setText(text == null ? "连接失败" : text);
+        textIfChanged(warning, text == null ? tr("连接失败") : text);
         warning.setVisibility(text != null && text.isEmpty() ? TextView.GONE : TextView.VISIBLE);
+    }
+
+    private void textIfChanged(TextView view, String value) {
+        if (!android.text.TextUtils.equals(view.getText(), value)) view.setText(value);
     }
 
     private static JSONArray array(JSONObject obj, String key) {
@@ -1210,9 +1493,28 @@ public final class MainActivity extends Activity {
         parent.addView(view, params);
         return view;
     }
+
+    private AstueIcon icon(AstueIcon.Mark mark, int color, int size) {
+        return new AstueIcon(mark, color, dp(size));
+    }
+
+    private ImageButton iconButton(LinearLayout parent, AstueIcon.Mark mark, String name, Runnable action, boolean strong) {
+        ImageButton view = new ImageButton(this);
+        view.setContentDescription(tr(name));
+        view.setScaleType(ImageView.ScaleType.CENTER);
+        view.setImageDrawable(icon(mark, strong ? look.onPrimary : look.primary, strong ? 23 : 19));
+        view.setOnClickListener(ignored -> action.run());
+        look.interactive(view, strong ? look.primary : look.glass, 22);
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(44), dp(44));
+        size.setMargins(dp(2), 0, dp(2), 0);
+        parent.addView(view, size);
+        return view;
+    }
+
     private final class HorizontalScrollViewBuilder {
         LinearLayout add(LinearLayout parent) {
             android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(MainActivity.this);
+            scroll.setHorizontalScrollBarEnabled(false);
             LinearLayout line = new LinearLayout(MainActivity.this);
             scroll.addView(line); parent.addView(scroll); return line;
         }

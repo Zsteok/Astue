@@ -48,18 +48,19 @@ final class AstueLook {
         return new GradientDrawable(GradientDrawable.Orientation.TL_BR, background);
     }
 
-    GradientDrawable raised() {
-        int[] gradient;
-        if (frosted) gradient = new int[]{glass, tile};
-        else gradient = new int[]{dark ? tile : 0xf8ffffff, glass, chat};
-        GradientDrawable shape = new GradientDrawable(GradientDrawable.Orientation.TL_BR, gradient);
-        shape.setCornerRadius(dp(20));
+    GradientDrawable raised() { return raised(20, chat); }
+
+    GradientDrawable raised(float radius, int tint) {
+        int[] colors = frosted ? new int[]{glass, tile}
+                : new int[]{dark ? tile : 0xffffffff, glass, dark ? chat : tint};
+        GradientDrawable shape = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
+        shape.setCornerRadius(dp(radius));
         shape.setStroke(dp(1), line);
         return shape;
     }
 
     void interactive(View view, int color, float radius) {
-        view.setBackground(new RippleDrawable(ColorStateList.valueOf(0x25713b93),
+        view.setBackground(new RippleDrawable(ColorStateList.valueOf(dark ? 0x38ffffff : 0x25713b93),
                 surface(color, radius), null));
     }
 }

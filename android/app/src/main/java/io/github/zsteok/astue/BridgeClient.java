@@ -79,10 +79,22 @@ final class BridgeClient {
     }
 
     void download(String file, OutputStream destination) throws Exception {
+        download(file, destination, Long.MAX_VALUE);
+    }
+
+    void download(String file, OutputStream destination, long limit) throws Exception {
         HttpURLConnection connection = open("artifact?path=" + Uri.encode(file), null, "");
         try {
             if (connection.getResponseCode() != 200) throw new IllegalStateException("产物下载失败");
-            try (InputStream in = connection.getInputStream()) { byte[] chunk = new byte[32768]; for (int n; (n = in.read(chunk)) != -1;) destination.write(chunk, 0, n); }
+            if (connection.getContentLengthLong() > limit) throw new java.io.IOException("图片太大，请保存后打开");
+            try (InputStream in = connection.getInputStream()) {
+                byte[] chunk = new byte[32768];
+                for (int n; (n = in.read(chunk)) != -1;) {
+                    limit -= n;
+                    if (limit < 0) throw new java.io.IOException("图片太大，请保存后打开");
+                    destination.write(chunk, 0, n);
+                }
+            }
         } finally { connection.disconnect(); }
     }
 }

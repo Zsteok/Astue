@@ -5,6 +5,20 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { test } from "node:test";
 import { streamLocal, listLocal } from "./local-engine.mjs";
 import { Schedule } from "./schedule.mjs";
+import { displayModels } from "./model-roles.mjs";
+
+test("five role names preserve model IDs, efforts, and distinct variants", () => {
+  const ids = ["qwen3:8b", "gemini-pro", "meta-llama/Llama-3", "anthropic/claude-sonnet",
+    "gpt-5", "gpt-5-mini", "qwen/unrelated-model"];
+  const inputs = ids.map((id) => ({ id, label: id, effort: ["low"] }));
+  const displayed = displayModels(inputs);
+  assert.deepEqual(displayed.map(({ label }) => label),
+    ["霓光", "氢羽", "碳星", "琥珀", "引力", "引力 · 2", "qwen/unrelated-model"]);
+  assert.deepEqual(displayed.map(({ role }) => role),
+    ["neon", "hydrogen", "carbon", "amber", "gravity", "gravity", undefined]);
+  assert.deepEqual(displayed.map(({ id, effort }) => [id, effort]), ids.map((id) => [id, ["low"]]));
+  assert.equal(inputs[0].label, ids[0]);
+});
 
 test("llama streams UTF-8 chunks from the loopback API and preserves reported usage", async (t) => {
   t.mock.method(globalThis, "fetch", async (url, init) => {

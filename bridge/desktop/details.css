@@ -1,5 +1,8 @@
-:root{--cast-blue:#deebff;--cast-ink:#23374c;--cast-soft:#eef4ff;--session-edge:color-mix(in srgb,var(--line) 75%,transparent)}
-:root[data-theme=dark]{--cast-blue:#2a3c62;--cast-ink:#e3edff;--cast-soft:#263654}
+:root{--cast-soft:#eef4ff;--cast-edge:#b9cdee;--cast-ink:#3e6092;--session-edge:color-mix(in srgb,var(--line) 75%,transparent)}
+[data-role=hydrogen]{--cast-soft:#e2f7ef;--cast-edge:#b2dfd3;--cast-ink:#316c63}
+[data-role=carbon]{--cast-soft:#edf7d9;--cast-edge:#c5d99c;--cast-ink:#4f6b35}
+[data-role=amber]{--cast-soft:#ffebd8;--cast-edge:#f1c8aa;--cast-ink:#8b5131}
+[data-role=gravity]{--cast-soft:#f0e8fc;--cast-edge:#d8bfef;--cast-ink:#715295}
 .role-trigger{display:flex;align-items:center;gap:5px;min-height:42px;padding:3px 8px 3px 3px;border-radius:999px;border:1px solid var(--line);background:var(--optical-fill);color:var(--title);font-size:12px;font-weight:680}
 .role-trigger img{width:34px;height:34px;display:block;object-fit:contain;border-radius:50%;background:var(--cast-soft)}
 .session-tools{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px max(18px, calc((100% - var(--content-width))/2)) 0;flex:none}
@@ -38,8 +41,8 @@
 .file-row>.icon:last-child{width:13px;margin:0}
 .overview-roster,.sheet-roster{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-top:11px}
 .cast-member{display:grid;justify-items:center;align-content:start;gap:4px;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:5px 2px;color:var(--title)}
-.cast-member[aria-pressed=true]{background:var(--cast-soft);border-color:var(--accent);color:var(--accent)}
-.cast-frame{display:block;position:relative;width:min(100%,66px);aspect-ratio:1;overflow:hidden;border-radius:11px}
+.cast-member[aria-pressed=true]{background:var(--cast-soft);border-color:var(--cast-ink);color:var(--cast-ink);box-shadow:inset 0 1px 0 #fff}
+.cast-frame{display:block;position:relative;width:min(100%,66px);aspect-ratio:1;overflow:hidden;border-radius:11px;background:radial-gradient(ellipse at 50% 70%,var(--cast-soft),transparent 75%)}
 .cast-frame img{width:100%;height:100%;object-fit:contain;display:block}
 .cast-member strong{font-size:12px;font-weight:650}
 #profiles{gap:3px;margin-bottom:5px}
@@ -50,11 +53,9 @@
 .overview-atmosphere img{height:105%;width:94%;right:3%;filter:drop-shadow(0 7px 9px var(--optical-shadow))}
 .role-dialog{width:min(532px,calc(100vw - 28px));max-height:calc(100dvh - 22px);overflow:auto}
 .role-dialog .dialog-heading h2{margin:0}
-.role-detail{margin-top:13px;display:grid;grid-template-columns:minmax(0,1fr) 43%;align-items:center;min-height:184px;border-radius:17px;overflow:hidden;background:linear-gradient(135deg,var(--tile),var(--cast-blue));border:1px solid var(--line)}
-.role-detail[data-role=hydrogen]{background:linear-gradient(140deg,var(--tile),color-mix(in srgb,#6bbfaf 28%,var(--tile)))}
-.role-detail[data-role=carbon]{background:linear-gradient(140deg,var(--tile),color-mix(in srgb,#5b9465 28%,var(--tile)))}
-.role-detail[data-role=amber]{background:linear-gradient(140deg,var(--tile),color-mix(in srgb,#ea9a77 31%,var(--tile)))}
-.role-detail[data-role=gravity]{background:linear-gradient(140deg,var(--tile),color-mix(in srgb,#aaa2f2 32%,var(--tile)))}
+.role-detail{margin-top:13px;display:grid;grid-template-columns:minmax(0,1fr) 43%;align-items:center;min-height:184px;border-radius:20px;overflow:hidden;background:radial-gradient(ellipse at 80% 50%,#fff 0,transparent 53%),linear-gradient(135deg,var(--surface-solid),var(--cast-soft));border:1px solid var(--cast-edge)}
+.overview-hero{background:radial-gradient(ellipse at 80% 45%,var(--cast-soft),transparent 60%),linear-gradient(145deg,var(--surface-solid),var(--surface))}
+.role-status{display:inline-block;border:1px solid var(--cast-edge);background:var(--cast-soft);color:var(--cast-ink);border-radius:99px;padding:2px 9px;font-size:11px;font-weight:650}
 .role-copy{padding:14px 0 14px 15px}
 .role-copy h3{font-size:29px;line-height:1.1;letter-spacing:-.04em;color:var(--title);margin:4px 0}
 .role-copy p{margin:5px 0}.role-copy .role-bio{font-size:12px}.role-copy .role-availability{font-size:11px;max-width:23ch}

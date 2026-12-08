@@ -4,8 +4,10 @@ final class Cast {
     private Cast() {}
     static final String[] NAMES = {"霓光", "氢羽", "碳星", "琥珀", "引力"};
     static final String[] PROPS = {"星罗盘", "携云", "矿晶", "提灯", "环月"};
-    static final String[] BIOS = {"蓝色双髻 · 轻快", "薄荷短发 · 安静", "石墨短发 · 沉稳", "铜橘卷发 · 温暖", "银紫齐发 · 机灵"};
-    static final String[] MODELS = {"qwen|gemma", "gemini", "llama|mistral|deepseek", "claude", "gpt"};
+    static final String[] BIOS = {"晴蓝 · 星星与风", "薄荷 · 云朵与晨露", "开心果绿 · 口袋里的宝石", "杏桃 · 暖灯与毛线", "浅芋紫 · 月亮与星尘"};
+    static final String[] IDS = {"neon", "hydrogen", "carbon", "amber", "gravity"};
+    static final int[] TINT = {0xffeef4ff, 0xffe2f7ef, 0xffedf7d9, 0xffffebd8, 0xfff0e8fc};
+    static final int[] INK = {0xff3e6092, 0xff316c63, 0xff4f6b35, 0xff8b5131, 0xff715295};
     static final int[] ART = {R.drawable.role_neon, R.drawable.role_hydrogen, R.drawable.role_carbon,
             R.drawable.role_amber, R.drawable.role_gravity};
 }

@@ -4,9 +4,9 @@ const connection = byId("connection");
 const prompt = byId("prompt");
 
 const profiles = [
-  ["neon", "霓光", /qwen|gemma/i, "星罗盘", "蓝色双髻 · 轻快"], ["hydrogen", "氢羽", /gemini/i, "携云", "薄荷短发 · 安静"],
-  ["carbon", "碳星", /llama|mistral|deepseek/i, "矿晶", "石墨短发 · 沉稳"], ["amber", "琥珀", /claude/i, "提灯", "铜橘卷发 · 温暖"],
-  ["gravity", "引力", /gpt/i, "环月", "银紫齐发 · 机灵"],
+  ["neon", "霓光", "星罗盘", "晴蓝 · 星星与风"], ["hydrogen", "氢羽", "携云", "薄荷 · 云朵与晨露"],
+  ["carbon", "碳星", "矿晶", "开心果绿 · 口袋里的宝石"], ["amber", "琥珀", "提灯", "杏桃 · 暖灯与毛线"],
+  ["gravity", "引力", "环月", "浅芋紫 · 月亮与星尘"],
 ];
 const views = {
   overview: ["概览", "我的工作区"], chat: ["对话", "任务接续"], files: ["文件", "工作区文件"], diff: ["Git Diff", "改动审查"],
@@ -90,7 +90,6 @@ function effect() {
   const previous = control.value;
   control.replaceChildren(new Option("默认", ""), ...(model?.effort ?? []).map((name) => new Option(name, name)));
   if ([...control.options].some((option) => option.value === previous)) control.value = previous;
-  if (byId("role-dialog").open) renderRoleSheet();
 }
 function modelPanel(models) {
   const signature = JSON.stringify(models);
@@ -100,8 +99,8 @@ function modelPanel(models) {
   const old = control.value;
   control.replaceChildren(new Option("后端默认", ""), ...models.map((m) => new Option(m.label, m.id)));
   if (models.some((m) => m.id === old)) control.value = old;
-  refreshRoster();
   effect();
+  refreshRoster();
 }
 function meter(label, value, percentage, detail) {
   const box = node("div", "", "meter");
@@ -130,17 +129,17 @@ function quota(s) {
       Math.round(100 * last.cachedInputTokens / last.inputTokens) + "%" : "无数据", undefined, s?.demoMetrics ? "演示数据" : ""),
   ];
   if (s?.mode === "mock" && s.demoMetrics) {
-    usage.push(meter("Gemini · 5 小时", "已用 38%", 38, "演示数据"),
-      meter("Gemini · 周窗口", "已用 64%", 64, "演示数据"),
-      meter("Claude / GPT · 5 小时", "已用 91%", 91, "演示数据 · 接近额度"),
-      meter("Claude / GPT · 周窗口", "已用 53%", 53, "演示数据"));
+    usage.push(meter("氢羽 · 5 小时", "已用 38%", 38, "演示数据"),
+      meter("氢羽 · 周窗口", "已用 64%", 64, "演示数据"),
+      meter("琥珀 / 引力 · 5 小时", "已用 91%", 91, "演示数据 · 接近额度"),
+      meter("琥珀 / 引力 · 周窗口", "已用 53%", 53, "演示数据"));
     byId("usage").replaceChildren(...usage);
     return;
   }
   const limits = Object.values(s?.limits?.rateLimitsByLimitId ?? {});
   if (!limits.length && s?.limits?.rateLimits) limits.push(s.limits.rateLimits);
-  usage.push(meter("Gemini", "未连接"), meter("Claude", "未连接"));
-  if (!limits.length) usage.push(meter("GPT / Codex", "无额度数据"));
+  usage.push(meter("氢羽", "无额度数据"), meter("琥珀", "无额度数据"));
+  if (!limits.length) usage.push(meter("引力", "无额度数据"));
   for (const pool of limits) {
     for (const window of [pool.primary, pool.secondary].filter(Boolean)) {
       const time = window.resetsAt ? "重置于 " + new Date(window.resetsAt * 1000).toLocaleString() : "";
@@ -327,7 +326,13 @@ byId("open-connect").onclick = connectDialog;
 byId("welcome-connect").onclick = connectDialog;
 byId("devices").onclick = () => byId("device-dialog").showModal();
 document.querySelectorAll(".close-dialog").forEach((control) => { control.onclick = () => control.closest("dialog").close(); });
-byId("models").onchange = effect;
+byId("models").onchange = () => {
+  const selected = state?.models.find((model) => model.id === byId("models").value);
+  if (selected?.role) rememberRole(selected.role);
+  byId("effort").value = "";
+  effect();
+  refreshRoster();
+};
 byId("effort").onchange = () => { if (byId("role-dialog").open) renderRoleSheet(); };
 byId("session-artifacts").onclick = () => chooseView("artifacts");
 byId("export-conversation").onclick = exportConversation;
@@ -352,15 +357,13 @@ for (const link of document.querySelectorAll("[data-overview-view]")) {
 const desktopMaterial = document.documentElement;
 const wideScreen = matchMedia("(min-width:851px)");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const prefersDark = matchMedia("(prefers-color-scheme: dark)");
-const settings = { theme: "auto", glass: "clear" };
+const settings = { theme: "petal", glass: "clear" };
 try {
-  settings.theme = localStorage.getItem("astue-theme") ?? "auto";
+  if (localStorage.getItem("astue-theme") === "mint") settings.theme = "mint";
   settings.glass = localStorage.getItem("astue-glass") ?? "clear";
 } catch {}
 function applyAppearance() {
-  desktopMaterial.dataset.theme = settings.theme === "auto"
-    ? (prefersDark.matches ? "dark" : "light") : settings.theme;
+  desktopMaterial.dataset.theme = settings.theme;
   desktopMaterial.dataset.glass = settings.glass;
   for (const option of document.querySelectorAll("[data-theme-choice]")) {
     option.setAttribute("aria-pressed", option.dataset.themeChoice === settings.theme);
@@ -378,7 +381,6 @@ for (const option of document.querySelectorAll("[data-theme-choice], [data-glass
   };
 }
 applyAppearance();
-prefersDark.addEventListener("change", applyAppearance);
 byId("theme").onclick = () => byId("appearance-dialog").showModal();
 function inspector(open) {
   desktopMaterial.dataset.inspector = open ? "open" : "closed";
@@ -716,32 +718,47 @@ function portrait(id, decorative = true) {
   image.draggable = false;
   return image;
 }
-function matchingModel(role) {
-  return state?.models.find((model) => role[2].test(model.id));
+function matchingModel(id) {
+  const selected = byId("models").value;
+  const entries = state?.models.filter((model) => model.role === id) ?? [];
+  return entries.find((model) => model.id === selected) ?? entries[0];
 }
-function selectRole(id) {
+function rememberRole(id) {
   activeRole = id;
   try { localStorage.setItem("astue-role", id); } catch {}
+}
+function selectRole(id) {
+  rememberRole(id);
+  const model = matchingModel(id);
+  if (model && byId("models").value !== model.id) {
+    byId("models").value = model.id;
+    byId("effort").value = "";
+    effect();
+  }
   refreshRoster();
+}
+function castButton(id, name) {
+  const control = button("", "", () => selectRole(id), "cast-member");
+  control.dataset.role = id;
+  control.setAttribute("aria-label", name);
+  control.setAttribute("aria-pressed", String(id === activeRole));
+  const frame = node("span", "", "cast-frame");
+  frame.append(portrait(id));
+  control.append(frame, node("strong", name));
+  return control;
 }
 function refreshRoster() {
   const role = profiles.find((item) => item[0] === activeRole) ?? profiles[0];
   const trigger = byId("role-trigger");
+  trigger.dataset.role = role[0];
   trigger.replaceChildren(portrait(role[0]), node("span", role[1]));
   const illustration = byId("overview-portrait");
+  illustration.closest(".overview-hero").dataset.role = role[0];
   const image = "/role-" + role[0] + ".webp";
   if (illustration.getAttribute("src") !== image) illustration.src = image;
   function roster(target) {
-    target.replaceChildren(...profiles.map(([id, name]) => {
-      const chosen = id === activeRole;
-      const control = button("", "", () => selectRole(id), "cast-member");
-      control.setAttribute("aria-label", name);
-      control.setAttribute("aria-pressed", String(chosen));
-      const animated = node("span", "", "cast-frame");
-      animated.append(portrait(id));
-      control.append(animated, node("strong", name));
-      return control;
-    }));
+    if (!target.children.length) target.replaceChildren(...profiles.map(([id, name]) => castButton(id, name)));
+    for (const control of target.children) control.setAttribute("aria-pressed", String(control.dataset.role === activeRole));
   }
   roster(byId("profiles"));
   roster(byId("overview-roster"));
@@ -753,42 +770,32 @@ function refreshRoster() {
 }
 function renderRoleSheet() {
   const role = profiles.find((item) => item[0] === activeRole) ?? profiles[0];
-  const match = matchingModel(role);
+  const match = matchingModel(role[0]);
   const selectedModel = byId("models").value;
   const chosen = match && selectedModel === match.id;
   const detail = byId("role-detail");
   detail.dataset.role = role[0];
   const copy = node("div", "", "role-copy");
-  copy.append(node("p", role[3], "context-label"), node("h3", role[1]), node("p", role[4], "role-bio"));
+  copy.append(node("p", role[2], "context-label"), node("h3", role[1]), node("p", role[3], "role-bio"));
   if (match) {
-    copy.append(node("p", match.label, "role-availability"));
-    if (!chosen) copy.append(button("使用这个模型", "", () => {
-      byId("models").value = match.id;
-      effect();
-    }, "button primary"));
-    else copy.append(node("p", "已应用到当前会话", "context-label"));
-  } else copy.append(node("p", "当前后端暂无匹配模型，可使用角色外观。", "role-availability"));
+    if (!chosen) copy.append(button("启用" + role[1], "", () => selectRole(role[0]), "button primary"));
+    else copy.append(node("p", match.label + " · 已选用", "role-status"));
+  } else {
+    const current = byId("models").selectedOptions[0]?.text;
+    const availability = state?.mode === "mock" || !state ? "角色预览" : "当前后端未提供";
+    copy.append(node("p", availability + (selectedModel ? " · 会话仍使用" + current : ""), "role-availability"));
+  }
   const art = node("div", "", "role-art");
   art.append(portrait(role[0]));
   detail.replaceChildren(copy, art);
   const roster = byId("sheet-roster");
-  if (roster.dataset.role !== activeRole || roster.children.length === 0) {
-    roster.dataset.role = activeRole;
-    roster.replaceChildren(...profiles.map(([id, name]) => {
-      const option = button("", "", () => selectRole(id), "cast-member");
-      option.setAttribute("aria-label", name);
-      option.setAttribute("aria-pressed", String(id === activeRole));
-      const frame = node("span", "", "cast-frame");
-      frame.append(portrait(id));
-      option.append(frame, node("strong", name));
-      return option;
-    }));
-  }
+  if (!roster.children.length) roster.replaceChildren(...profiles.map(([id, name]) => castButton(id, name)));
+  for (const control of roster.children) control.setAttribute("aria-pressed", String(control.dataset.role === activeRole));
   const efforts = byId("sheet-efforts");
   efforts.replaceChildren(node("h3", "推理强度"));
   const options = byId("effort");
-  if (options.options.length < 2) {
-    efforts.append(node("p", "档位由当前后端模型提供。", "muted"));
+  if (!chosen || options.options.length < 2) {
+    efforts.append(node("p", chosen ? "当前模型使用默认推理强度。" : "启用角色后可查看可用档位。", "muted"));
     return;
   }
   const row = node("div", "", "effort-track");

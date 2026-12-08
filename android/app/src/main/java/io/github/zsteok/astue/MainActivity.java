@@ -61,7 +61,8 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle bundle) {
         super.onCreate(bundle);
         activeRole = Math.max(0, Math.min(Cast.ART.length - 1, getPreferences(MODE_PRIVATE).getInt("cast", 0)));
-        look = new AstueLook(this, getPreferences(MODE_PRIVATE).getBoolean("frosted", false));
+        look = new AstueLook(this, getPreferences(MODE_PRIVATE).getBoolean("frosted", false),
+                getPreferences(MODE_PRIVATE).getBoolean("mint", false));
         getWindow().setStatusBarColor(look.page);
         getWindow().setNavigationBarColor(look.page);
         root = column();
@@ -122,7 +123,13 @@ public final class MainActivity extends Activity {
         setChoices(model, new String[]{"后端默认"});
         setChoices(effort, new String[]{"默认推理"});
         model.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            public void onItemSelected(AdapterView<?> parent, android.view.View view, int position, long id) { efforts(); }
+            public void onItemSelected(AdapterView<?> parent, android.view.View view, int position, long id) {
+                efforts();
+                JSONObject selected = chosenModel();
+                if (selected == null) return;
+                int role = java.util.Arrays.asList(Cast.IDS).indexOf(selected.optString("role"));
+                if (role >= 0 && role != activeRole) rememberCast(role);
+            }
             public void onNothingSelected(AdapterView<?> parent) {}
         });
         LinearLayout runtimeTools = new HorizontalScrollViewBuilder().add(runtime);
@@ -246,14 +253,18 @@ public final class MainActivity extends Activity {
 
     private void appearance() {
         boolean frosted = getPreferences(MODE_PRIVATE).getBoolean("frosted", false);
-        new AlertDialog.Builder(this).setTitle("玻璃材质")
-                .setSingleChoiceItems(new String[]{"通透", "柔雾"}, frosted ? 1 : 0, (dialog, index) -> {
-                    dialog.dismiss();
-                    if (frosted != (index == 1)) {
-                        getPreferences(MODE_PRIVATE).edit().putBoolean("frosted", index == 1).apply();
+        boolean mint = getPreferences(MODE_PRIVATE).getBoolean("mint", false);
+        boolean[] choices = {mint, frosted};
+        new AlertDialog.Builder(this).setTitle("外观")
+                .setMultiChoiceItems(new String[]{"薄荷云朵（默认蜜桃花雾）", "柔雾玻璃"}, choices,
+                        (dialog, index, checked) -> choices[index] = checked)
+                .setPositiveButton("应用", (dialog, which) -> {
+                    if (mint != choices[0] || frosted != choices[1]) {
+                        getPreferences(MODE_PRIVATE).edit().putBoolean("frosted", choices[1])
+                                .putBoolean("mint", choices[0]).apply();
                         recreate();
                     }
-                }).setNegativeButton("关闭", null).show();
+                }).setNegativeButton("取消", null).show();
     }
 
     private void dockItem(LinearLayout parent, String glyph, String text, Runnable action) {
@@ -796,10 +807,10 @@ public final class MainActivity extends Activity {
                 usageMeter(dashboard, "输入缓存", rate + "%", rate, "");
             } else usageMeter(dashboard, "输入缓存", "无数据", -1, "");
         } else usageMeter(dashboard, "上下文", "等待数据", -1, "");
-        usageMeter(dashboard, "Gemini", "未连接", -1, "");
-        usageMeter(dashboard, "Claude", "未连接", -1, "");
+        usageMeter(dashboard, "氢羽", "无额度数据", -1, "");
+        usageMeter(dashboard, "琥珀", "无额度数据", -1, "");
         JSONObject limits = snapshot.optJSONObject("limits");
-        if (limits == null) usageMeter(dashboard, "GPT / Codex", "无额度数据", -1, "");
+        if (limits == null) usageMeter(dashboard, "引力", "无额度数据", -1, "");
         else {
             JSONObject pools = limits.optJSONObject("rateLimitsByLimitId");
             if (pools != null && pools.length() > 0) pools.keys().forEachRemaining(key -> quotaLine(dashboard, pools.optJSONObject(key)));
@@ -879,6 +890,15 @@ public final class MainActivity extends Activity {
     }
 
     private void chooseCast(int index) {
+        rememberCast(index);
+        int match = matchingModel(index);
+        if (match > 0 && model.getSelectedItemPosition() != match) {
+            model.setSelection(match);
+            efforts();
+        }
+    }
+
+    private void rememberCast(int index) {
         activeRole = index;
         getPreferences(MODE_PRIVATE).edit().putInt("cast", index).apply();
         refreshProfiles();
@@ -896,10 +916,8 @@ public final class MainActivity extends Activity {
                 art.setBounds(0, 0, dp(size), dp(size));
                 profile.setCompoundDrawables(null, art, null, null);
             }
-            if (i == activeRole) {
-                profile.setTextColor(look.primary);
-                look.interactive(profile, look.chat, 12);
-            }
+            profile.setTextColor(Cast.INK[i]);
+            look.interactive(profile, i == activeRole ? Cast.TINT[i] : look.glass, 12);
             LinearLayout.LayoutParams item = new LinearLayout.LayoutParams(0, -2, 1);
             item.setMargins(dp(2), 0, dp(2), 0);
             profile.setLayoutParams(item);
@@ -914,8 +932,10 @@ public final class MainActivity extends Activity {
     }
 
     private int matchingModel(int role) {
+        JSONObject current = chosenModel();
+        if (current != null && Cast.IDS[role].equals(current.optString("role"))) return model.getSelectedItemPosition();
         for (int index = 0; index < availableModels.size(); index++) {
-            if (availableModels.get(index).optString("id").matches("(?i).*(" + Cast.MODELS[role] + ").*")) return index + 1;
+            if (Cast.IDS[role].equals(availableModels.get(index).optString("role"))) return index + 1;
         }
         return -1;
     }
@@ -951,21 +971,25 @@ public final class MainActivity extends Activity {
         LinearLayout hero = row(content);
         hero.setGravity(android.view.Gravity.CENTER_VERTICAL);
         hero.setPadding(dp(9), dp(6), dp(5), dp(6));
-        hero.setBackground(look.surface(look.tile, 17));
+        hero.setBackground(look.surface(Cast.TINT[activeRole], 17));
         LinearLayout copy = column();
         hero.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
-        label(copy, Cast.PROPS[activeRole], 11).setTextColor(look.primary);
+        label(copy, Cast.PROPS[activeRole], 11).setTextColor(Cast.INK[activeRole]);
         label(copy, Cast.NAMES[activeRole], 24).setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         label(copy, Cast.BIOS[activeRole], 12).setTextColor(look.secondary);
         int match = matchingModel(activeRole);
+        boolean chosen = match > 0 && model.getSelectedItemPosition() == match;
         if (match > 0) {
-            label(copy, availableModels.get(match - 1).optString("label"), 12);
-            if (model.getSelectedItemPosition() != match) primary(button(copy, "使用这个模型", () -> {
-                model.setSelection(match);
-                content.post(() -> { if (dialog.isShowing()) buildCast(content, dialog); });
+            if (!chosen) primary(button(copy, "启用" + Cast.NAMES[activeRole], () -> {
+                chooseCast(activeRole);
+                buildCast(content, dialog);
             }));
-            else label(copy, "已应用到当前会话", 11).setTextColor(look.primary);
-        } else label(copy, "当前后端暂无匹配模型，可使用角色外观。", 11).setTextColor(look.secondary);
+            else label(copy, availableModels.get(match - 1).optString("label") + " · 已选用", 11).setTextColor(Cast.INK[activeRole]);
+        } else {
+            JSONObject current = chosenModel();
+            label(copy, "当前后端未提供" + (current == null ? "" : " · 会话仍使用" + current.optString("label")),
+                    11).setTextColor(look.secondary);
+        }
         android.widget.ImageView art = new android.widget.ImageView(this);
         art.setImageResource(Cast.ART[activeRole]);
         art.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -974,7 +998,7 @@ public final class MainActivity extends Activity {
         fillRoster(roster, (index) -> { chooseCast(index); buildCast(content, dialog); }, 39);
         label(content, "推理强度", 13).setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         android.widget.SpinnerAdapter choices = effort.getAdapter();
-        if (choices != null && choices.getCount() > 1) {
+        if (chosen && choices != null && choices.getCount() > 1) {
             LinearLayout levels = new HorizontalScrollViewBuilder().add(content);
             for (int i = 0; i < choices.getCount(); i++) {
                 final int index = i;
@@ -983,7 +1007,7 @@ public final class MainActivity extends Activity {
                 });
                 if (i == effort.getSelectedItemPosition()) primary(level);
             }
-        } else label(content, "可用档位由后端提供。", 11).setTextColor(look.secondary);
+        } else label(content, chosen ? "当前模型使用默认推理强度。" : "启用角色后可查看可用档位。", 11).setTextColor(look.secondary);
         button(content, "完成", dialog::dismiss);
     }
 

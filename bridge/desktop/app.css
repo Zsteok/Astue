@@ -7,14 +7,6 @@
   --shadow:0 22px 64px -32px rgba(48,28,106,.31),0 5px 16px -10px rgba(48,28,106,.16);
   --font:"Segoe UI Variable","Microsoft YaHei UI",system-ui,sans-serif;
 }
-:root[data-theme="dark"]{
-  color-scheme:dark;--ink:#ebe4fb;--title:#fff6ff;--muted:#c6b9dd;--subtle:#b0a4cf;--accent:#b7a0ff;--accent-hi:#d1bbff;--accent-ink:#211441;
-  --line:rgba(208,190,255,.17);--glint:rgba(238,218,255,.18);--surface:rgba(35,24,57,.81);--surface-solid:#211735;
-  --panel:rgba(68,49,93,.49);--tile:rgba(199,167,255,.073);--pressed:rgba(174,140,245,.16);--glow:rgba(180,141,249,.15);
-  --page:#140d25;--tint-violet:#3f2767;--tint-rose:#4b254d;--tint-blue:#213454;
-  --success:#96edd1;--success-bg:#203d39;--warn:#ffd3a4;--warn-bg:#473524;--danger:#ffacca;--danger-bg:#4f2639;
-  --shadow:0 22px 64px -27px #090516c0,0 5px 16px -10px #090516b0;
-}
 *{box-sizing:border-box}body{margin:0;font:14px/1.55 var(--font);color:var(--ink);background:var(--page);min-width:320px}button,input,textarea,select{font:inherit}button{cursor:pointer;color:inherit}button:disabled{cursor:default}
 [hidden]{display:none!important}a{color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}

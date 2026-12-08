@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { Codex } from "./codex.mjs";
 import { listLocal, streamLocal } from "./local-engine.mjs";
+import { displayModels } from "./model-roles.mjs";
 
 const approvals = new Set([
   "item/commandExecution/requestApproval", "item/fileChange/requestApproval", "item/tool/requestUserInput",
@@ -51,7 +52,7 @@ export class Session {
     return {
       revision: this.#generation + ":" + this.#revision, mode: this.mode, status: this.status,
       thread: this.#thread, messages: this.messages, error: this.error, failure: this.failure,
-      diff: this.diff, plan: this.plan, usage: this.usage, models: this.models, demoMetrics: this.demoMetrics,
+      diff: this.diff, plan: this.plan, usage: this.usage, models: displayModels(this.models), demoMetrics: this.demoMetrics,
       limits: this.limits, skills: this.skills, plugins: this.plugins,
       cards: [...this.#pending.values()].map(({ card }) => card),
     };

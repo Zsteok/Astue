@@ -1,7 +1,6 @@
 package io.github.zsteok.astue;
 
 import android.content.Context;
-import android.content.res.Configuration;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -9,33 +8,29 @@ import android.view.View;
 
 final class AstueLook {
     private final Context context;
-    final boolean night;
     final int page, front, secondary, primary, onPrimary, glass, tile, chat, line, light, danger, dangerText;
     final int[] background;
 
     private final boolean frosted;
-    AstueLook(Context context, boolean frosted) {
+    AstueLook(Context context, boolean frosted, boolean mint) {
         this.context = context;
         this.frosted = frosted;
-        night = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                == Configuration.UI_MODE_NIGHT_YES;
-        page = pick(0xffeef1fa, 0xff11172b);
-        front = pick(0xff212a3b, 0xffe9eefb);
-        secondary = pick(0xff525e74, 0xffbcc8df);
-        primary = pick(0xff304fbc, 0xffa8bafc);
-        onPrimary = pick(0xffffffff, 0xff1c2b59);
-        glass = pick(0xfff8f9fd, 0xff171e33);
-        tile = pick(0xfff0f2f9, 0xff202b44);
-        chat = pick(0xffe5ebfc, 0xff283b61);
-        line = pick(0x286071aa, 0x527e93c4);
-        light = pick(0xfffff0df, 0xff443525);
-        danger = pick(0xffffe4ef, 0xff54233e);
-        dangerText = pick(0xff8d2445, 0xffffb4cf);
-        background = night ? new int[]{0xff263554, 0xff151d34, 0xff202644}
-                : new int[]{0xffdce8fc, 0xfff4f3fa, 0xffe7e4f7};
+        page = mint ? 0xffecf9f4 : 0xfffff2f2;
+        front = mint ? 0xff30474d : 0xff493057;
+        secondary = mint ? 0xff49676a : 0xff695374;
+        primary = mint ? 0xff28675f : 0xff713b93;
+        onPrimary = 0xffffffff;
+        glass = mint ? 0xfff7fdfb : 0xfffff8fa;
+        tile = mint ? 0xffeaf7f1 : 0xfffaedf8;
+        chat = mint ? 0xffdff3e9 : 0xfff3e3f7;
+        line = mint ? 0xffd2e9df : 0xffead9ec;
+        light = 0xfffff0df;
+        danger = 0xffffe4ef;
+        dangerText = 0xff8d2445;
+        background = mint ? new int[]{0xffe0f7ed, 0xfff6fefa, 0xffefe9fc}
+                : new int[]{0xfffde6ed, 0xfffff7f3, 0xffeee1fa};
     }
 
-    private int pick(int day, int dark) { return night ? dark : day; }
     int dp(float value) { return Math.round(value * context.getResources().getDisplayMetrics().density); }
 
     GradientDrawable surface(int fill, float radius) {
@@ -53,8 +48,7 @@ final class AstueLook {
     GradientDrawable raised() {
         int[] gradient;
         if (frosted) gradient = new int[]{glass, tile};
-        else gradient = night ? new int[]{0xe742507e, 0xc2222d4b, 0xdf2e3c60}
-                : new int[]{0xf8ffffff, 0xa6f7faff, 0xcbeaf1ff};
+        else gradient = new int[]{0xf8ffffff, glass, chat};
         GradientDrawable shape = new GradientDrawable(GradientDrawable.Orientation.TL_BR, gradient);
         shape.setCornerRadius(dp(20));
         shape.setStroke(dp(1), line);
@@ -62,7 +56,7 @@ final class AstueLook {
     }
 
     void interactive(View view, int color, float radius) {
-        view.setBackground(new RippleDrawable(ColorStateList.valueOf(night ? 0x49f0d8ff : 0x346b45ce),
+        view.setBackground(new RippleDrawable(ColorStateList.valueOf(0x25713b93),
                 surface(color, radius), null));
     }
 }

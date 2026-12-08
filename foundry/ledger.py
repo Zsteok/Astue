@@ -52,8 +52,12 @@ def backup(source: Path, target: Path):
         raise FileNotFoundError(source)
     with target.open("xb"):
         pass
-    with closing(sqlite3.connect(source)) as origin, closing(sqlite3.connect(target)) as dest:
-        origin.backup(dest)
-        if dest.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
-            raise RuntimeError("Backup integrity check failed")
+    try:
+        with closing(sqlite3.connect(source)) as origin, closing(sqlite3.connect(target)) as dest:
+            origin.backup(dest)
+            if dest.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                raise RuntimeError("Backup integrity check failed")
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
 

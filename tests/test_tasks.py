@@ -1,4 +1,5 @@
 import json
+import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -79,6 +80,26 @@ def test_cloud_daily_quota_and_backup(client, monkeypatch, tmp_path):
     backup(tmp_path / "ledger.sqlite3", target)
     with closing(connection(target)) as db:
         assert db.execute("SELECT output_tokens FROM calls").fetchall() == [(20,)]
+
+
+def test_failed_backup_leaves_destination_available_for_retry(tmp_path):
+    source = tmp_path / "source.sqlite3"
+    destination = tmp_path / "snapshot.sqlite3"
+    source.write_bytes(b"not a SQLite database")
+
+    with pytest.raises(sqlite3.DatabaseError):
+        backup(source, destination)
+    assert not destination.exists()
+
+    source.unlink()
+    ledger.claim(source, str(uuid4()), "mock", daily=0, monthly=0)
+    backup(source, destination)
+    with closing(connection(destination)) as db:
+        assert db.execute("SELECT route FROM calls").fetchall() == [("mock",)]
+    snapshot = destination.read_bytes()
+    with pytest.raises(FileExistsError):
+        backup(source, destination)
+    assert destination.read_bytes() == snapshot
 
 
 def test_cloud_monthly_quota_counts_previous_days(client, monkeypatch, tmp_path):

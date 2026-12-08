@@ -294,7 +294,7 @@ curl -fsS http://127.0.0.1:8000/health</code></pre></figure></section>
 <p>gpt-5.4-mini 标准输入 $0.75、缓存输入 $0.075、输出 $4.50，每项按 100 万 Token。按 1,500 个输入和 400 个输出 Token、不计缓存优惠，单次约 $0.002925，1,000 次约 $2.93。按 8,000 输入、700 输出估算，单次约 $0.00915，750 次约 $6.86。文本字节限制和 Token 计费口径有差异，示例包含输入与输出计价，真实收费以账单为准。当前版本没有付费工具。<a href="https://developers.openai.com/api/docs/models/gpt-5.4-mini">OpenAI 模型费率</a>、<a href="https://docs.digitalocean.com/products/backups/details/pricing/">云备份费率</a></p>
 <p>使用 OpenAI API 平台分别创建开发和生产项目。在 Limits → Spend 设置 $5 / $15，并在权限和项目支持时打开 Enforce a hard limit，按需设置 50%、80%、90% 告警。项目限制了允许的模型时保留指定快照对应模型。若支持 Key 级硬限制，也可给单独密钥设置，换密钥后重新配置。供应商的硬限制有生效延迟，应用限额、账户约束与预留资金共同控制风险。仅有通知的账号保持低调用配额、每日核对账单，超预警就关闭云路径。<a href="https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform">OpenAI 项目与支出控制</a></p>
 <p>启动包默认每个账本日 25、月 750 次，最大日 50、月 1,000。开发首次可设 AF_DAILY_CALLS=3 和 AF_MONTHLY_CALLS=50。Windows 与 VPS 的计数互相独立，应用配额按 UTC。多实例、清库、重新部署不同项目名或其他客户端使用同一密钥都会改变合计。7 天核对一次长文任务 Token 与账单。如接近预算，先将生产配额设为 0 并部署，排查后再调整。</p></section>\n<section id="backup"><h2>11　备份、恢复和换机演习</h2><h3>Windows 一致性快照</h3>
-<p>每次换机或升级前保存当前 SQLite 一致性快照。尽量先停止新请求并等待当次请求完成，再关闭服务。备份工具使用 SQLite backup API 生成单文件并执行 integrity_check。空库应先跑一次 mock。外置 SSD 本身可能遗失，另保留加密的离机副本。</p>
+<p>每次换机或升级前保存当前 SQLite 一致性快照。尽量先停止新请求并等待当次请求完成，再关闭服务。备份工具使用 SQLite backup API 生成单文件并执行 integrity_check。已有的目标文件会保留，备份报错时工具会清理本次创建的文件。命令成功后记录 SHA-256，并定期把快照恢复到独立目录，核对账本记录。空库应先跑一次 mock。外置 SSD 本身可能遗失，另保留加密的离机副本。</p>
 <figure><figcaption>PowerShell</figcaption><pre><code># Windows：在项目根目录执行，$py、$usb 来自前面步骤。
 $env:AF_DB = Join-Path $env:LOCALAPPDATA 'AgentFoundry\state\ledger.sqlite3'
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'

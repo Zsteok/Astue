@@ -13,24 +13,26 @@ final class AstueLook {
     final int page, front, secondary, primary, onPrimary, glass, tile, chat, line, light, danger, dangerText;
     final int[] background;
 
-    AstueLook(Context context) {
+    private final boolean frosted;
+    AstueLook(Context context, boolean frosted) {
         this.context = context;
+        this.frosted = frosted;
         night = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
-        page = pick(0xfff2ebfa, 0xff160e26);
-        front = pick(0xff23183f, 0xfff3eaff);
-        secondary = pick(0xff594c72, 0xffc2b2dc);
-        primary = pick(0xff5e3fd0, 0xffc2adff);
-        onPrimary = pick(0xffffffff, 0xff241644);
-        glass = pick(0xccfcfaff, 0xdd2d2045);
-        tile = pick(0xbaffffff, 0xc437294f);
-        chat = pick(0xd0e9ddfb, 0xff3b2b5b);
-        line = pick(0x286b4f9d, 0x56bca9f1);
-        light = pick(0xffefebfc, 0xff48316d);
+        page = pick(0xffeef1fa, 0xff11172b);
+        front = pick(0xff212a3b, 0xffe9eefb);
+        secondary = pick(0xff525e74, 0xffbcc8df);
+        primary = pick(0xff304fbc, 0xffa8bafc);
+        onPrimary = pick(0xffffffff, 0xff1c2b59);
+        glass = pick(0xfff8f9fd, 0xff171e33);
+        tile = pick(0xfff0f2f9, 0xff202b44);
+        chat = pick(0xffe5ebfc, 0xff283b61);
+        line = pick(0x286071aa, 0x527e93c4);
+        light = pick(0xfffff0df, 0xff443525);
         danger = pick(0xffffe4ef, 0xff54233e);
         dangerText = pick(0xff8d2445, 0xffffb4cf);
-        background = night ? new int[]{0xff312053, 0xff1b1230, 0xff17233f}
-                : new int[]{0xffe3d4ff, 0xfff6eff9, 0xffdfedff};
+        background = night ? new int[]{0xff263554, 0xff151d34, 0xff202644}
+                : new int[]{0xffdce8fc, 0xfff4f3fa, 0xffe7e4f7};
     }
 
     private int pick(int day, int dark) { return night ? dark : day; }
@@ -49,7 +51,10 @@ final class AstueLook {
     }
 
     GradientDrawable raised() {
-        int[] gradient = night ? new int[]{0xff37254f, 0xff241b3b} : new int[]{0xfffdf9ff, 0xffede6fb};
+        int[] gradient;
+        if (frosted) gradient = new int[]{glass, tile};
+        else gradient = night ? new int[]{0xe742507e, 0xc2222d4b, 0xdf2e3c60}
+                : new int[]{0xf8ffffff, 0xa6f7faff, 0xcbeaf1ff};
         GradientDrawable shape = new GradientDrawable(GradientDrawable.Orientation.TL_BR, gradient);
         shape.setCornerRadius(dp(20));
         shape.setStroke(dp(1), line);

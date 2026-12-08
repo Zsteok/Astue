@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<defs><linearGradient id="mark" x2="1" y2="1"><stop stop-color="#926aff"/><stop offset=".62" stop-color="#6246e9"/><stop offset="1" stop-color="#4c38b7"/></linearGradient></defs>
+<defs><linearGradient id="mark" x2="1" y2="1"><stop stop-color="#829aea"/><stop offset=".62" stop-color="#4d6ac9"/><stop offset="1" stop-color="#3249a4"/></linearGradient></defs>
 <rect width="64" height="64" rx="18" fill="url(#mark)"/>
 <g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="31" cy="32" r="6"/><ellipse cx="31" cy="32" rx="24" ry="8" transform="rotate(-42 31 32)"/></g>
-<path d="M48 10v9m-4.5-4.5h9" stroke="#e2d6ff" stroke-width="2" stroke-linecap="round"/></svg>
+<path d="M48 10v9m-4.5-4.5h9" stroke="#e5eaff" stroke-width="2" stroke-linecap="round"/></svg>

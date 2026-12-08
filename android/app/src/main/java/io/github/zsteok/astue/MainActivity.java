@@ -39,7 +39,8 @@ public final class MainActivity extends Activity {
     private LinearLayout root, messages, cards, suggestions, profiles;
     private ScrollView history;
     private TextView status, warning, taskStatus;
-    private LinearLayout runtime, welcome;
+    private LinearLayout runtime, welcome, dock;
+    private boolean runtimeExpanded;
     private AstueLook look;
     private EditText address, token, prompt;
     private Spinner mode, model, effort;
@@ -56,17 +57,23 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle bundle) {
         super.onCreate(bundle);
-        look = new AstueLook(this);
+        look = new AstueLook(this, getPreferences(MODE_PRIVATE).getBoolean("frosted", false));
         getWindow().setStatusBarColor(look.page);
         getWindow().setNavigationBarColor(look.page);
         root = column();
         root.setBackground(look.backdrop());
-        int padding = dp(12);
-        root.setPadding(padding, dp(8), padding, dp(8));
-        if (Build.VERSION.SDK_INT >= 35) root.setOnApplyWindowInsetsListener((view, insets) -> {
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        int padding = Math.max(dp(10), (screenWidth - dp(730)) / 2);
+        root.setPadding(padding, dp(6), padding, dp(7));
+        if (Build.VERSION.SDK_INT >= 30) root.setOnApplyWindowInsetsListener((view, insets) -> {
             android.graphics.Insets system = insets.getInsets(android.view.WindowInsets.Type.systemBars()
                     | android.view.WindowInsets.Type.ime());
-            view.setPadding(padding, dp(8) + system.top, padding, dp(8) + system.bottom);
+            boolean keyboard = insets.isVisible(android.view.WindowInsets.Type.ime());
+            int topInset = Build.VERSION.SDK_INT >= 35 ? system.top : 0;
+            int bottomInset = Build.VERSION.SDK_INT >= 35 ? system.bottom : 0;
+            view.setPadding(padding, dp(6) + topInset, padding, dp(7) + bottomInset);
+            if (dock != null) dock.setVisibility(keyboard ? TextView.GONE : TextView.VISIBLE);
+            if (runtime != null) runtime.setVisibility(!keyboard && runtimeExpanded ? TextView.VISIBLE : TextView.GONE);
             return insets;
         });
         setContentView(root);
@@ -96,7 +103,8 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams runtimeParams = new LinearLayout.LayoutParams(-1, -2);
         runtimeParams.topMargin = dp(6);
         root.addView(runtime, runtimeParams);
-        runtime.setVisibility(TextView.GONE);
+        runtimeExpanded = bundle != null && bundle.getBoolean("runtime");
+        runtime.setVisibility(runtimeExpanded ? TextView.VISIBLE : TextView.GONE);
 
         profiles = new HorizontalScrollViewBuilder().add(runtime);
         refreshProfiles();
@@ -114,6 +122,7 @@ public final class MainActivity extends Activity {
         LinearLayout runtimeTools = new HorizontalScrollViewBuilder().add(runtime);
         button(runtimeTools, "额度", this::statusDetail);
         button(runtimeTools, "后台报错", this::monitor);
+        button(runtimeTools, "外观", this::appearance);
         button(runtimeTools, "SSH 终端", () -> {
             if (terminal != null) terminal.close();
             terminal = new SshTerminal(this);
@@ -151,11 +160,20 @@ public final class MainActivity extends Activity {
         welcome = column();
         welcome.setPadding(dp(13), dp(12), dp(13), dp(9));
         welcome.setBackground(look.raised());
-        TextView intro = label(welcome, "让任务继续。", 21);
+        LinearLayout overview = row(welcome);
+        overview.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        LinearLayout copy = column();
+        overview.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView intro = label(copy, "随时接续你的任务", 22);
         intro.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        TextView help = label(welcome, "连接桥接后查看正在运行的任务、改动和确认请求。", 13);
+        TextView help = label(copy, "从手机接回电脑上的对话、改动和确认请求。", 13);
         help.setTextColor(look.secondary);
-        primary(button(welcome, "连接工作区", this::connectDialog));
+        primary(button(copy, "连接工作区", this::connectDialog));
+        android.widget.ImageView navigator = new android.widget.ImageView(this);
+        navigator.setImageResource(R.drawable.astue_navigator);
+        navigator.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        navigator.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        overview.addView(navigator, new LinearLayout.LayoutParams(dp(103), dp(123)));
         content.addView(welcome);
         messages = column();
         cards = column();
@@ -168,7 +186,7 @@ public final class MainActivity extends Activity {
         LinearLayout composer = row(stage);
         composer.setGravity(android.view.Gravity.CENTER_VERTICAL);
         composer.setPadding(dp(4), dp(1), dp(4), dp(1));
-        composer.setBackground(look.surface(look.tile, 15));
+        composer.setBackground(look.raised());
         prompt = input("输入消息 · / 命令 · @ 文件");
         prompt.setBackgroundColor(0x00000000);
         prompt.setPadding(dp(6), dp(8), dp(4), dp(8));
@@ -182,7 +200,7 @@ public final class MainActivity extends Activity {
             public void afterTextChanged(Editable e) {}
         });
 
-        LinearLayout dock = row(root);
+        dock = row(root);
         dock.setPadding(dp(3), dp(3), dp(3), dp(3));
         dock.setBackground(look.raised());
         dockItem(dock, "✦", "对话", () -> history.post(() -> history.fullScroll(ScrollView.FOCUS_DOWN)));
@@ -195,17 +213,36 @@ public final class MainActivity extends Activity {
 
         client = ErrorMonitor.client;
         send.setEnabled(client != null);
+        if (bundle != null) prompt.setText(bundle.getString("draft", ""));
     }
 
     private void toggleRuntime() {
-        boolean open = runtime.getVisibility() == TextView.VISIBLE;
-        runtime.setVisibility(open ? TextView.GONE : TextView.VISIBLE);
+        runtimeExpanded = runtime.getVisibility() != TextView.VISIBLE;
+        runtime.setVisibility(runtimeExpanded ? TextView.VISIBLE : TextView.GONE);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putString("draft", prompt == null ? "" : prompt.getText().toString());
+        state.putBoolean("runtime", runtimeExpanded);
+    }
+
+    private void appearance() {
+        boolean frosted = getPreferences(MODE_PRIVATE).getBoolean("frosted", false);
+        new AlertDialog.Builder(this).setTitle("玻璃材质")
+                .setSingleChoiceItems(new String[]{"通透", "柔雾"}, frosted ? 1 : 0, (dialog, index) -> {
+                    dialog.dismiss();
+                    if (frosted != (index == 1)) {
+                        getPreferences(MODE_PRIVATE).edit().putBoolean("frosted", index == 1).apply();
+                        recreate();
+                    }
+                }).setNegativeButton("关闭", null).show();
     }
 
     private void dockItem(LinearLayout parent, String glyph, String text, Runnable action) {
         Button control = button(parent, glyph + "\n" + text, action);
         control.setContentDescription(text);
-        control.setTextSize(11);
+        control.setTextSize(12);
         control.setGravity(android.view.Gravity.CENTER);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(48), 1);
         params.setMargins(dp(1), 0, dp(1), 0);
@@ -401,8 +438,9 @@ public final class MainActivity extends Activity {
                 item.setText(RichText.format("**助手**\n" + message.optString("text")));
             }
             item.setTextIsSelectable(true);
-            item.setPadding(dp(10), dp(6), dp(10), dp(8));
-            item.setBackground(look.surface(name.equals("你") ? look.chat : look.tile, 15));
+            item.setPadding(dp(9), dp(6), dp(9), dp(10));
+            item.setLineSpacing(dp(2), 1.08f);
+            if (name.equals("你") || name.equals("执行")) item.setBackground(look.surface(look.chat, 15));
             LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) item.getLayoutParams();
             params.bottomMargin = dp(6);
             if (name.equals("你")) params.leftMargin = dp(23);

@@ -13,9 +13,11 @@ const asset = (name) => new URL("./desktop/" + name, import.meta.url);
 const publicAssets = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/app.css": ["app.css", "text/css; charset=utf-8"],
+  "/material.css": ["material.css", "text/css; charset=utf-8"],
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/astue.svg": ["astue.svg", "image/svg+xml"],
   "/portraits.svg": ["portraits.svg", "image/svg+xml"],
+  "/astue-navigator.webp": ["astue-navigator.webp", "image/webp"],
 };
 
 function json(response, status, data) {

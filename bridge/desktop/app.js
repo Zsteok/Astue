@@ -9,7 +9,7 @@ const profiles = [
   ["gravity", "引力", /gpt/i],
 ];
 const views = {
-  chat: ["对话", "任务接续"], files: ["文件", "工作区文件"], diff: ["Git Diff", "改动审查"],
+  overview: ["概览", "我的工作区"], chat: ["对话", "任务接续"], files: ["文件", "工作区文件"], diff: ["Git Diff", "改动审查"],
   artifacts: ["产物", "交付产物"], schedule: ["定时任务", "定时任务"],
 };
 const states = { idle: "已连接", running: "进行中", completed: "已完成",
@@ -167,12 +167,27 @@ function messageNode(message) {
   }[message.type] ?? [message.type, "conversation"];
   const row = node("article", "", "message");
   row.dataset.kind = message.type;
+  row.dataset.message = message.id;
   const glyph = node("span", "", "message-glyph");
   glyph.append(icon(role[1]));
   const body = node("div", "", "message-body");
   body.append(node("b", role[0]), node("pre", message.text, message.type === "commandExecution" ? "mono" : ""));
   row.append(glyph, body);
   return row;
+}
+function syncMessages(messages) {
+  const container = byId("messages");
+  const current = new Map([...container.children].map((entry) => [entry.dataset.message, entry]));
+  const keep = new Set();
+  for (let index = 0; index < messages.length; index++) {
+    const message = messages[index];
+    const row = current.get(message.id) ?? messageNode(message);
+    const text = row.querySelector("pre");
+    if (text.textContent !== message.text) text.textContent = message.text;
+    if (container.children[index] !== row) container.insertBefore(row, container.children[index] ?? null);
+    keep.add(row);
+  }
+  for (const child of [...container.children]) if (!keep.has(child)) child.remove();
 }
 function planBox(steps) {
   if (!steps.length) return [];
@@ -239,7 +254,7 @@ function acceptState(next) {
   if (next.error || old?.error) notice(next.error ?? "");
   const scrolling = byId("chat-scroll");
   const nearBottom = scrolling.scrollHeight - scrolling.scrollTop - scrolling.clientHeight < 65;
-  if (JSON.stringify(old?.messages) !== JSON.stringify(next.messages)) byId("messages").replaceChildren(...next.messages.map(messageNode));
+  if (JSON.stringify(old?.messages) !== JSON.stringify(next.messages)) syncMessages(next.messages);
   if (JSON.stringify(old?.plan) !== JSON.stringify(next.plan)) byId("plan").replaceChildren(...planBox(next.plan));
   if (JSON.stringify(old?.cards) !== JSON.stringify(next.cards)) byId("cards").replaceChildren(...next.cards.map(cardNode));
   if (nearBottom) scrolling.scrollTop = scrolling.scrollHeight;
@@ -259,6 +274,7 @@ async function poll() {
     acceptState(next);
     if (!online) {
       online = true;
+      syncOverview();
       setConnection(backends[state.mode] ?? state.mode, state.status === "failed" ? "failed" : "online");
       notice(state.error);
       const result = await api("files").catch(() => ({ files: [] }));
@@ -267,6 +283,7 @@ async function poll() {
   } catch (error) {
     if (generation !== pollGeneration) return;
     online = false;
+    syncOverview();
     setConnection("连接中断", "failed");
     notice(error.message);
   }
@@ -283,6 +300,7 @@ byId("connect").onsubmit = async (event) => {
     if (generation !== pollGeneration) return;
     acceptState(next);
     online = true;
+    syncOverview();
     notice(next.error ?? "");
     input.value = "";
     byId("connection-dialog").close();
@@ -302,26 +320,95 @@ byId("devices").onclick = () => byId("device-dialog").showModal();
 document.querySelectorAll(".close-dialog").forEach((control) => { control.onclick = () => control.closest("dialog").close(); });
 byId("models").onchange = effect;
 byId("refresh").onclick = () => token ? perform("refresh", {}) : connectDialog();
-byId("toggle-inspector").onclick = (event) => {
-  const expanded = byId("inspector").classList.toggle("open");
-  event.currentTarget.setAttribute("aria-expanded", expanded);
-};
-
-const prefersDark = matchMedia("(prefers-color-scheme: dark)");
-let theme;
-try { theme = localStorage.getItem("astue-theme"); } catch {}
-function themeChanged() {
-  const selected = theme ?? (prefersDark.matches ? "dark" : "light");
-  document.documentElement.dataset.theme = selected;
-  byId("theme").title = selected === "dark" ? "切换浅色" : "切换深色";
+function syncOverview() {
+  const connected = Boolean(state && online);
+  byId("overview-mode").textContent = connected ? backends[state.mode] ?? state.mode : "桥接待连接";
+  byId("overview-continue").textContent = connected ? "打开当前对话" : "连接工作区";
+  byId("overview-description").textContent = connected
+    ? "查看当前会话的步骤、修改和确认请求，或打开共享的工作区文件。"
+    : "连接你自己的电脑或本机后端，查看改动、运行状态和待处理的确认。";
 }
-themeChanged();
-prefersDark.addEventListener("change", themeChanged);
-byId("theme").onclick = () => {
-  theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  try { localStorage.setItem("astue-theme", theme); } catch {}
-  themeChanged();
+byId("overview-trigger").onclick = (event) => { event.preventDefault(); chooseView("overview"); };
+byId("overview-rail").onclick = () => chooseView("overview");
+byId("overview-continue").onclick = () => online ? chooseView("chat") : connectDialog();
+for (const link of document.querySelectorAll("[data-overview-view]")) {
+  link.onclick = () => chooseView(link.dataset.overviewView);
+}
+
+const desktopMaterial = document.documentElement;
+const wideScreen = matchMedia("(min-width:851px)");
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const prefersDark = matchMedia("(prefers-color-scheme: dark)");
+const settings = { theme: "auto", glass: "clear" };
+try {
+  settings.theme = localStorage.getItem("astue-theme") ?? "auto";
+  settings.glass = localStorage.getItem("astue-glass") ?? "clear";
+} catch {}
+function applyAppearance() {
+  desktopMaterial.dataset.theme = settings.theme === "auto"
+    ? (prefersDark.matches ? "dark" : "light") : settings.theme;
+  desktopMaterial.dataset.glass = settings.glass;
+  for (const option of document.querySelectorAll("[data-theme-choice]")) {
+    option.setAttribute("aria-pressed", option.dataset.themeChoice === settings.theme);
+  }
+  for (const option of document.querySelectorAll("[data-glass-choice]")) {
+    option.setAttribute("aria-pressed", option.dataset.glassChoice === settings.glass);
+  }
+}
+for (const option of document.querySelectorAll("[data-theme-choice], [data-glass-choice]")) {
+  option.onclick = () => {
+    const type = option.hasAttribute("data-theme-choice") ? "theme" : "glass";
+    settings[type] = option.dataset[type + "Choice"];
+    try { localStorage.setItem("astue-" + type, settings[type]); } catch {}
+    applyAppearance();
+  };
+}
+applyAppearance();
+prefersDark.addEventListener("change", applyAppearance);
+byId("theme").onclick = () => byId("appearance-dialog").showModal();
+function inspector(open) {
+  desktopMaterial.dataset.inspector = open ? "open" : "closed";
+  const control = byId("toggle-inspector");
+  control.setAttribute("aria-expanded", open);
+  control.setAttribute("aria-label", open ? "收起运行面板" : "显示运行面板");
+}
+inspector(wideScreen.matches);
+wideScreen.addEventListener("change", (event) => inspector(event.matches));
+byId("toggle-inspector").onclick = () => inspector(desktopMaterial.dataset.inspector !== "open");
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !wideScreen.matches) inspector(false);
+});
+const scrollLayer = byId("chat-scroll");
+scrollLayer.addEventListener("scroll", () => {
+  document.querySelector(".surface-header").dataset.scrolled = scrollLayer.scrollTop > 4;
+}, { passive: true });
+for (const layer of [document.querySelector(".mast"), byId("send")]) {
+  let frame = 0;
+  layer.addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "mouse" || reduceMotion.matches || frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const rect = layer.getBoundingClientRect();
+      layer.style.setProperty("--light-x", Math.round(event.clientX - rect.left) + "px");
+      layer.style.setProperty("--light-y", Math.round(event.clientY - rect.top) + "px");
+    });
+  }, { passive: true });
+  layer.addEventListener("pointerleave", () => {
+    cancelAnimationFrame(frame); frame = 0;
+    layer.style.removeProperty("--light-x"); layer.style.removeProperty("--light-y");
+  });
+}
+const viewport = window.visualViewport;
+const updateViewport = () => {
+  if (!viewport) return;
+  const open = document.activeElement === prompt && window.innerHeight - viewport.height > 105;
+  desktopMaterial.dataset.keyboard = open;
+  if (open) desktopMaterial.style.setProperty("--visible-height", Math.round(viewport.height) + "px");
+  else desktopMaterial.style.removeProperty("--visible-height");
 };
+viewport?.addEventListener("resize", updateViewport);
+prompt.addEventListener("focus", updateViewport);
+prompt.addEventListener("blur", updateViewport);
 
 byId("send").onsubmit = async (event) => {
   event.preventDefault();
@@ -385,6 +472,7 @@ async function monitor() {
   await poll();
   setTimeout(monitor, 1050);
 }
+if (location.hash === "#overview") void chooseView("overview");
 void monitor();
 
 function showPanel(body) { byId("workspace").replaceChildren(...body); }
@@ -402,12 +490,15 @@ async function chooseView(name) {
   byId("view-title").textContent = title;
   byId("view-context").textContent = "工作区 / " + label;
   byId("chat-view").hidden = name !== "chat";
-  byId("workspace-view").hidden = name === "chat";
+  byId("overview-view").hidden = name !== "overview";
+  byId("workspace-view").hidden = name === "chat" || name === "overview";
+  byId("navigation").dataset.active = name;
   byId("view-state").hidden = name !== "chat" || !state;
   for (const nav of document.querySelectorAll("[data-view]")) {
     if (nav.dataset.view === name) nav.setAttribute("aria-current", "page");
     else nav.removeAttribute("aria-current");
   }
+  if (name === "overview") { syncOverview(); return; }
   if (name === "chat") return;
   if (!token) {
     showPanel([empty("连接后查看" + label), button("连接工作区", "key", connectDialog, "button primary")]);

@@ -45,7 +45,7 @@ final class GlassDock extends LinearLayout {
         setWillNotDraw(false);
         setClipChildren(false);
         reflection = new RadialGradient(.98f, .38f, .69f,
-                new int[]{look.dark ? 0x7ee5edff : 0xc5ffffff, 0x6097bbdd, 0x0097bbdd},
+                new int[]{look.dark ? 0x7effffff : 0xc5ffffff, 0x45ffffff, 0x00ffffff},
                 new float[]{0f, .54f, 1f}, Shader.TileMode.CLAMP);
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         accessibility = context.getSystemService(AccessibilityManager.class);
@@ -154,8 +154,8 @@ final class GlassDock extends LinearLayout {
                 look.dark ? 0x45ffffff : 0x99ffffff, 0x1cffffff, look.dark ? 0x7e100e23 : 0x28636177);
         lensFill = vertical(track.top, track.bottom,
                 look.dark ? 0x20ffffff : 0x38ffffff,
-                look.dark ? 0x27c6c4df : 0x21667088,
-                look.dark ? 0x34c6c4df : 0x35667088);
+                look.dark ? 0x18ffffff : 0x16242424,
+                look.dark ? 0x24ffffff : 0x25242424);
         lensRim = vertical(track.top, track.bottom, look.dark ? 0x68ffffff : 0x9affffff,
                 0x15ffffff, look.dark ? 0x54100e23 : 0x32636177);
     }

@@ -1,4 +1,4 @@
-:root{--cast-soft:#eef4ff;--cast-edge:#b9cdee;--cast-ink:#3e6092;--session-edge:color-mix(in srgb,var(--line) 75%,transparent)}
+:root{--cast-soft:var(--tile);--cast-edge:var(--line);--cast-ink:var(--accent);--session-edge:color-mix(in srgb,var(--line) 75%,transparent)}
 [data-role=hydrogen]{--cast-soft:#e2f7ef;--cast-edge:#b2dfd3;--cast-ink:#316c63}
 [data-role=carbon]{--cast-soft:#edf7d9;--cast-edge:#c5d99c;--cast-ink:#4f6b35}
 [data-role=amber]{--cast-soft:#ffebd8;--cast-edge:#f1c8aa;--cast-ink:#8b5131}

@@ -20,13 +20,9 @@ final class GlassSpinner extends Spinner {
         if (choices != null && choices.isShowing()) return true;
         String[] labels = new String[getCount()];
         for (int i = 0; i < labels.length; i++) labels[i] = String.valueOf(getItemAtPosition(i));
-        choices = new AlertDialog.Builder(getContext()).setTitle(getContentDescription())
-                .setSingleChoiceItems(look.options(labels, false), getSelectedItemPosition(), (popup, index) -> {
-                    setSelection(index);
-                    popup.dismiss();
-                }).create();
+        choices = look.showChoices(new AlertDialog.Builder(getContext()).setTitle(getContentDescription()),
+                labels, getSelectedItemPosition(), this::setSelection);
         choices.setOnDismissListener(dialog -> choices = null);
-        look.show(choices);
         return true;
     }
 

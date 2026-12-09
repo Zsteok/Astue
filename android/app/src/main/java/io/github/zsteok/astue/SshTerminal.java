@@ -146,7 +146,7 @@ final class SshTerminal {
 
     private void showScreen(String host, int port) {
         LinearLayout view = vertical();
-        scroll = new ScrollView(activity);
+        scroll = new GlassScrollView(activity, look, look.glass);
         display = new TextView(activity);
         display.setTextIsSelectable(true);
         display.setTypeface(Typeface.MONOSPACE);

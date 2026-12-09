@@ -559,8 +559,73 @@ const scrollLayer = byId("chat-scroll");
 scrollLayer.addEventListener("scroll", () => {
   document.querySelector(".surface-header").dataset.scrolled = scrollLayer.scrollTop > 4;
 }, { passive: true });
+
+const scrollAreas = document.querySelectorAll(".chat-scroll,.workspace-view,.overview-view,#inspector,.modal,.suggestions");
+const pendingScrollEdges = new Set();
+let scrollEdgeFrame = 0;
+
+function scheduleScrollEdges(area) {
+  if (!area) return;
+  pendingScrollEdges.add(area);
+  if (scrollEdgeFrame) return;
+  scrollEdgeFrame = requestAnimationFrame(() => {
+    scrollEdgeFrame = 0;
+    const rows = [...pendingScrollEdges].map((element) => {
+      const height = element.clientHeight;
+      const range = height ? element.scrollHeight - height : 0;
+      const offset = Math.max(0, element.scrollTop);
+      const opacity = (distance) => range < 2 ? 0 : Math.round(Math.max(0, Math.min(1, (distance - 1) / 24)) * 100) / 100;
+      return [element, opacity(offset), opacity(range - offset)];
+    });
+    pendingScrollEdges.clear();
+    for (const [element, above, below] of rows) {
+      element.toggleAttribute("data-scroll-above", above > 0);
+      element.toggleAttribute("data-scroll-below", below > 0);
+      const previous = scrollEdgeValues.get(element);
+      if (previous?.[0] === above && previous[1] === below) continue;
+      scrollEdgeValues.set(element, [above, below]);
+      element.style.setProperty("--edge-above", above);
+      element.style.setProperty("--edge-below", below);
+    }
+  });
+}
+
+const scrollEdgeValues = new WeakMap();
+const scrollSizes = new ResizeObserver((entries) => {
+  const padding = entries.map(({target}) => {
+    const style = getComputedStyle(target);
+    return [target, style.paddingTop, style.paddingBottom, style.paddingInlineStart, style.paddingInlineEnd];
+  });
+  for (const [target, top, bottom, start, end] of padding) {
+    target.style.setProperty("--edge-pad-top", top);
+    target.style.setProperty("--edge-pad-bottom", bottom);
+    target.style.setProperty("--edge-pad-start", start);
+    target.style.setProperty("--edge-pad-end", end);
+    scheduleScrollEdges(target);
+  }
+});
+const scrollContents = new MutationObserver((entries) => {
+  for (const {target} of entries) scheduleScrollEdges(target.closest("[data-scroll-edges]"));
+});
+for (const area of scrollAreas) {
+  area.setAttribute("data-scroll-edges", "");
+  const top = node("span", "", "scroll-fade scroll-fade-top");
+  const bottom = node("span", "", "scroll-fade scroll-fade-bottom");
+  top.setAttribute("aria-hidden", "true");
+  bottom.setAttribute("aria-hidden", "true");
+  area.prepend(top);
+  area.append(bottom);
+  area.addEventListener("scroll", () => scheduleScrollEdges(area), { passive:true });
+  scrollSizes.observe(area);
+  scrollContents.observe(area, { childList:true, subtree:true, attributeFilter:["hidden","open"] });
+  scheduleScrollEdges(area);
+}
+document.addEventListener("load", (event) => {
+  if (event.target instanceof Element) scheduleScrollEdges(event.target.closest("[data-scroll-edges]"));
+}, true);
+
 document.addEventListener("pointerdown", (event) => {
-  if (!event.target.closest("#suggestions,#prompt,#slash,#mention")) byId("suggestions").replaceChildren();
+  if (!event.target.closest("#suggestion-popup,#prompt,#slash,#mention")) byId("suggestions").replaceChildren();
   if (!event.isPrimary || event.button !== 0 || reduceMotion.matches) return;
   const target = event.target.closest("button:not(.nav-item,:disabled),a.button,a.brand,summary");
   if (!target) return;

@@ -48,7 +48,7 @@ final class LiveDiff {
         status.setPadding(0, 0, 0, look.dp(8));
         status.setText(strings.text("读取中…"));
         content.addView(status);
-        scroll = new ScrollView(activity);
+        scroll = new GlassScrollView(activity, look, look.tile);
         scroll.setBackground(look.surface(look.tile, 14));
         body = new TextView(activity);
         body.setTypeface(Typeface.MONOSPACE);

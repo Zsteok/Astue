@@ -27,6 +27,7 @@ import android.widget.SeekBar;
 import android.widget.Spinner;
 import android.widget.TextView;
 import java.util.ArrayList;
+import java.util.function.IntConsumer;
 
 final class AstueLook {
     private final Context context;
@@ -181,6 +182,23 @@ final class AstueLook {
 
     AlertDialog show(AlertDialog.Builder builder) {
         return show(builder.create());
+    }
+
+    AlertDialog showChoices(AlertDialog.Builder builder, String[] labels, int selected, IntConsumer choose) {
+        GlassListView rows = new GlassListView(context, this);
+        rows.setDivider(null);
+        rows.setAdapter(options(labels, false));
+        if (selected >= 0) {
+            rows.setChoiceMode(GlassListView.CHOICE_MODE_SINGLE);
+            rows.setItemChecked(selected, true);
+            rows.setSelection(selected);
+        }
+        AlertDialog dialog = builder.setView(rows).create();
+        rows.setOnItemClickListener((parent, view, position, id) -> {
+            dialog.dismiss();
+            choose.accept(position);
+        });
+        return show(dialog);
     }
 
     void showPopup(Dialog dialog) {

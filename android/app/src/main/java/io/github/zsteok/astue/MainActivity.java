@@ -13,7 +13,6 @@ import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.text.InputType;
-import android.text.method.ScrollingMovementMethod;
 import android.view.ViewGroup;
 import android.view.View;
 import android.view.Gravity;
@@ -219,7 +218,7 @@ public final class MainActivity extends Activity {
         warning.setPadding(dp(9), dp(6), dp(9), dp(6));
         warning.setVisibility(TextView.GONE);
 
-        history = new ScrollView(this);
+        history = new GlassScrollView(this, look, look.glass);
         history.setFillViewport(false);
         history.setClipToPadding(false);
         history.setVerticalScrollBarEnabled(false);
@@ -257,7 +256,7 @@ public final class MainActivity extends Activity {
         history.addView(content);
         stage.addView(history, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        suggestionPane = new ScrollView(this);
+        suggestionPane = new GlassScrollView(this, look, look.glass);
         suggestions = column();
         suggestions.setPadding(dp(7), dp(5), dp(7), dp(5));
         suggestionPane.setBackground(look.popupSurface());
@@ -349,7 +348,7 @@ public final class MainActivity extends Activity {
         Spinner finish = preference(settings, "玻璃材质", new String[]{"通透", "柔雾"}, frosted ? 1 : 0);
         Spinner language = preference(settings, "语言", UiStrings.NAMES,
                 Math.max(0, java.util.Arrays.asList(UiStrings.CODES).indexOf(languageChoice)));
-        ScrollView scroll = new ScrollView(this);
+        ScrollView scroll = new GlassScrollView(this, look, look.glass);
         scroll.addView(settings);
         look.show(new AlertDialog.Builder(this).setTitle(tr("外观")).setView(scroll)
                 .setPositiveButton(tr("应用"), (dialog, which) -> {
@@ -1048,18 +1047,18 @@ public final class MainActivity extends Activity {
         String[] entries = children.toArray(new String[0]);
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
                 .setTitle(prefix.isEmpty() ? "工作区" : prefix)
-                .setAdapter(look.options(entries, false), (view, index) -> {
-                    String child = prefix + entries[index];
-                    if (child.endsWith("/")) tree(paths, child);
-                    else request("file?path=" + Uri.encode(child), null, result -> {
-                        if (child.toLowerCase(java.util.Locale.ROOT).endsWith(".md")) {
-                            renderViewer(child, RichText.format(result.optString("text")));
-                        } else viewer(child, result.optString("text"));
-                    });
-                }).setNegativeButton(tr("关闭"), null);
+                .setNegativeButton(tr("关闭"), null);
         if (!prefix.isEmpty()) dialog.setNeutralButton("上一级", (view, which) ->
                 tree(paths, prefix.substring(0, prefix.lastIndexOf('/', prefix.length() - 2) + 1)));
-        look.show(dialog);
+        look.showChoices(dialog, entries, -1, index -> {
+            String child = prefix + entries[index];
+            if (child.endsWith("/")) tree(paths, child);
+            else request("file?path=" + Uri.encode(child), null, result -> {
+                if (child.toLowerCase(java.util.Locale.ROOT).endsWith(".md")) {
+                    renderViewer(child, RichText.format(result.optString("text")));
+                } else viewer(child, result.optString("text"));
+            });
+        });
     }
 
     private void save(String name) {
@@ -1198,7 +1197,7 @@ public final class MainActivity extends Activity {
             if (pools != null && pools.length() > 0) pools.keys().forEachRemaining(key -> quotaLine(dashboard, pools.optJSONObject(key)));
             else quotaLine(dashboard, limits.optJSONObject("rateLimits"));
         }
-        ScrollView scroll = new ScrollView(this);
+        ScrollView scroll = new GlassScrollView(this, look, look.glass);
         scroll.addView(dashboard);
         look.show(new AlertDialog.Builder(this).setTitle(tr("额度与上下文")).setView(scroll)
                 .setPositiveButton(tr("完成"), null));
@@ -1323,7 +1322,7 @@ public final class MainActivity extends Activity {
     private Dialog createPopup(LinearLayout content) {
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
-        ScrollView scroll = new ScrollView(this);
+        ScrollView scroll = new GlassScrollView(this, look, look.glass);
         scroll.addView(content);
         dialog.setContentView(scroll);
         return dialog;
@@ -1422,16 +1421,17 @@ public final class MainActivity extends Activity {
             String next = java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(job.optLong("nextAt")));
             labels[i] = job.optString("state") + " · " + next + "\n" + job.optString("text");
         }
-        look.show(new AlertDialog.Builder(this).setTitle(tr("定时任务"))
-                .setAdapter(look.options(labels, false), (dialog, index) -> {
-                    JSONObject job = jobs.optJSONObject(index);
-                    look.show(new AlertDialog.Builder(this).setTitle(tr("移除任务？")).setMessage(job.optString("text"))
-                            .setNegativeButton(tr("取消"), null).setPositiveButton(tr("移除"), (view, button) -> {
-                                try { request("schedule/remove", new JSONObject().put("id", job.optString("id")), this::schedule); }
-                                catch (Exception error) { showError(error.getMessage()); }
-                            }));
-                }).setNegativeButton(tr("关闭"), null)
-                .setPositiveButton(tr("添加本地任务"), (view, which) -> addSchedule()));
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle(tr("定时任务"))
+                .setNegativeButton(tr("关闭"), null)
+                .setPositiveButton(tr("添加本地任务"), (view, which) -> addSchedule());
+        look.showChoices(dialog, labels, -1, index -> {
+            JSONObject job = jobs.optJSONObject(index);
+            look.show(new AlertDialog.Builder(this).setTitle(tr("移除任务？")).setMessage(job.optString("text"))
+                    .setNegativeButton(tr("取消"), null).setPositiveButton(tr("移除"), (view, button) -> {
+                        try { request("schedule/remove", new JSONObject().put("id", job.optString("id")), this::schedule); }
+                        catch (Exception error) { showError(error.getMessage()); }
+                    }));
+        });
     }
 
     private void addSchedule() {
@@ -1491,12 +1491,13 @@ public final class MainActivity extends Activity {
     private void renderViewer(String title, CharSequence contents) {
         TextView view = new TextView(this);
         view.setPadding(dp(14), dp(8), dp(14), dp(8));
-        view.setMaxLines(25);
         view.setTextIsSelectable(true);
-        view.setMovementMethod(new ScrollingMovementMethod());
         view.setTypeface(Typeface.MONOSPACE);
         view.setText(contents.length() == 0 ? "暂无内容" : contents);
-        look.show(new AlertDialog.Builder(this).setTitle(title).setView(view).setPositiveButton(tr("关闭"), null));
+        GlassScrollView scroll = new GlassScrollView(this, look, look.glass);
+        scroll.setHeightLimit(Math.min(dp(460), getResources().getDisplayMetrics().heightPixels / 2));
+        scroll.addView(view);
+        look.show(new AlertDialog.Builder(this).setTitle(title).setView(scroll).setPositiveButton(tr("关闭"), null));
     }
 
     private void showError(String text) {

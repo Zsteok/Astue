@@ -15,6 +15,7 @@ import android.text.InputType;
 import android.text.method.ScrollingMovementMethod;
 import android.view.ViewGroup;
 import android.view.View;
+import android.view.Gravity;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -42,7 +43,8 @@ public final class MainActivity extends Activity {
     private LinearLayout root, messages, cards, suggestions, profiles, plan;
     private ScrollView history;
     private TextView status, warning, taskStatus, sessionCount;
-    private LinearLayout runtime, welcome, dock;
+    private LinearLayout runtime, welcome;
+    private GlassDock dock;
     private boolean runtimeExpanded;
     private AstueLook look;
     private UiStrings strings;
@@ -172,7 +174,7 @@ public final class MainActivity extends Activity {
         stage.setPadding(dp(10), dp(9), dp(10), dp(8));
         LinearLayout.LayoutParams stageParams = new LinearLayout.LayoutParams(-1, 0, 1);
         stageParams.topMargin = dp(8);
-        stageParams.bottomMargin = dp(7);
+        stageParams.bottomMargin = dp(2);
         root.addView(stage, stageParams);
 
         LinearLayout stageHeader = row(stage);
@@ -270,15 +272,15 @@ public final class MainActivity extends Activity {
             public void afterTextChanged(Editable e) {}
         });
 
-        dock = row(root);
-        dock.setPadding(dp(3), dp(3), dp(3), dp(3));
-        dock.setBackground(look.raised(25, look.chat));
-        dock.setElevation(dp(2));
-        dockItem(dock, AstueIcon.Mark.CHAT, "对话", () -> history.post(this::scrollToLatest));
-        dockItem(dock, AstueIcon.Mark.FOLDER, "文件", () -> files(false));
-        dockItem(dock, AstueIcon.Mark.DIFF, "改动", this::openLiveDiff);
-        dockItem(dock, AstueIcon.Mark.ARTIFACTS, "产物", () -> files(true));
-        dockItem(dock, AstueIcon.Mark.CLOCK, "定时", () -> request("schedule", null, this::schedule));
+        dock = new GlassDock(this, look);
+        LinearLayout.LayoutParams dockSize = new LinearLayout.LayoutParams(Math.min(screenWidth - 2 * padding, dp(510)), -2);
+        dockSize.gravity = Gravity.CENTER_HORIZONTAL;
+        root.addView(dock, dockSize);
+        dock.addItem(AstueIcon.Mark.CHAT, tr("对话"), () -> history.post(this::scrollToLatest));
+        dock.addItem(AstueIcon.Mark.FOLDER, tr("文件"), () -> files(false));
+        dock.addItem(AstueIcon.Mark.DIFF, tr("改动"), this::openLiveDiff);
+        dock.addItem(AstueIcon.Mark.ARTIFACTS, tr("产物"), () -> files(true));
+        dock.addItem(AstueIcon.Mark.CLOCK, tr("定时"), () -> request("schedule", null, this::schedule));
 
         client = ErrorMonitor.client;
         send.setEnabled(client != null);
@@ -343,23 +345,6 @@ public final class MainActivity extends Activity {
         spinner.setSelection(selected);
         form.addView(spinner, new LinearLayout.LayoutParams(-1, dp(43)));
         return spinner;
-    }
-
-    private void dockItem(LinearLayout parent, AstueIcon.Mark mark, String text, Runnable action) {
-        boolean current = "对话".equals(text);
-        Button control = button(parent, text, action);
-        control.setContentDescription(tr(text));
-        control.setTextSize(10);
-        control.setMaxLines(2);
-        control.setPadding(dp(2), dp(4), dp(2), dp(3));
-        control.setCompoundDrawables(null, icon(mark, current ? look.primary : look.secondary, 20), null, null);
-        control.setCompoundDrawablePadding(dp(2));
-        control.setGravity(android.view.Gravity.CENTER);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(53), 1);
-        params.setMargins(dp(1), 0, dp(1), 0);
-        control.setLayoutParams(params);
-        control.setSelected(current);
-        look.interactive(control, current ? look.chat : look.glass, 17);
     }
 
     private void primary(Button target) {

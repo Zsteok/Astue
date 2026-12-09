@@ -362,6 +362,8 @@ for (const link of document.querySelectorAll("[data-overview-view]")) {
 const desktopMaterial = document.documentElement;
 const wideScreen = matchMedia("(min-width:851px)");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const mobileDock = matchMedia("(max-width:600px)");
+let dockStretch;
 const darkPreference = matchMedia("(prefers-color-scheme: dark)");
 const settings = { mode: "system", theme: "petal", glass: "clear", language: "system" };
 const choices = { mode: ["light", "dark", "system"], theme: ["petal", "mint"], glass: ["clear", "frost"],
@@ -587,7 +589,17 @@ async function chooseView(name) {
   byId("chat-view").hidden = name !== "chat";
   byId("overview-view").hidden = name !== "overview";
   byId("workspace-view").hidden = name === "chat" || name === "overview";
-  byId("navigation").dataset.active = name;
+  const navigation = byId("navigation");
+  const previous = navigation.dataset.active;
+  navigation.dataset.active = name;
+  if (previous !== name && previous !== "overview" && name !== "overview"
+      && mobileDock.matches && !reduceMotion.matches) {
+    dockStretch?.cancel();
+    dockStretch = navigation.querySelector(".dock-selection").animate([
+      { scale: "1 1" }, { scale: "1.21 .91", offset: .3 },
+      { scale: ".97 1.025", offset: .73 }, { scale: "1 1" },
+    ], { duration: 420, easing: "cubic-bezier(.2,.7,.25,1)" });
+  }
   byId("view-state").hidden = name !== "chat" || !state;
   for (const nav of document.querySelectorAll("[data-view]")) {
     if (nav.dataset.view === name) nav.setAttribute("aria-current", "page");

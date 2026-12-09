@@ -12,7 +12,7 @@ final class AstueLook {
     final int page, front, secondary, primary, onPrimary, glass, tile, chat, line, light, danger, dangerText;
     final int[] background;
 
-    private final boolean frosted;
+    final boolean frosted;
     AstueLook(Context context, boolean frosted, boolean mint, boolean dark) {
         this.context = context;
         this.frosted = frosted;

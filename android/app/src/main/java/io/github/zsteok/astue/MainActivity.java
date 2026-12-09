@@ -273,7 +273,7 @@ public final class MainActivity extends Activity {
         });
 
         dock = new GlassDock(this, look);
-        LinearLayout.LayoutParams dockSize = new LinearLayout.LayoutParams(Math.min(screenWidth - 2 * padding, dp(510)), -2);
+        LinearLayout.LayoutParams dockSize = new LinearLayout.LayoutParams(Math.min(screenWidth - 2 * padding, dp(336)), -2);
         dockSize.gravity = Gravity.CENTER_HORIZONTAL;
         root.addView(dock, dockSize);
         dock.addItem(AstueIcon.Mark.CHAT, tr("对话"), () -> history.post(this::scrollToLatest));

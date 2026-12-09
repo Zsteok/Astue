@@ -20,7 +20,7 @@ import android.view.accessibility.AccessibilityManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 
-/** A transparent navigation row with one movable lens behind the native controls. */
+/** A floating glass track with one deformable lens behind the navigation controls. */
 final class GlassDock extends LinearLayout {
     private final AstueLook look;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -29,12 +29,11 @@ final class GlassDock extends LinearLayout {
     private final RadialGradient reflection;
     private final AccessibilityManager accessibility;
     private final int touchSlop;
-    private Shader lensFill, lensRim;
+    private Shader trackFill, trackRim, lensFill, lensRim;
     private ValueAnimator movement;
     private Runnable navigation;
-    private View refractedItem;
     private int selected;
-    private float position, stretch, shear, lift = 1f, downX, downY;
+    private float position, bend, lift, downX, downY;
     private boolean dragging, beganInside;
 
     GlassDock(Context context, AstueLook look) {
@@ -42,12 +41,12 @@ final class GlassDock extends LinearLayout {
         this.look = look;
         setOrientation(HORIZONTAL);
         setGravity(Gravity.CENTER_VERTICAL);
-        setPadding(look.dp(7), look.dp(8), look.dp(7), look.dp(11));
+        setPadding(look.dp(9), look.dp(6), look.dp(9), look.dp(9));
         setWillNotDraw(false);
         setClipChildren(false);
-        reflection = new RadialGradient(.5f, .18f, .66f,
-                new int[]{look.dark ? 0x76ece2ff : 0xddffffff, 0x00ffffff},
-                null, Shader.TileMode.CLAMP);
+        reflection = new RadialGradient(.98f, .38f, .69f,
+                new int[]{look.dark ? 0x7ee5edff : 0xc5ffffff, 0x6097bbdd, 0x0097bbdd},
+                new float[]{0f, .54f, 1f}, Shader.TileMode.CLAMP);
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         accessibility = context.getSystemService(AccessibilityManager.class);
     }
@@ -89,7 +88,7 @@ final class GlassDock extends LinearLayout {
     private void activate(int index, Runnable action) {
         selected = index;
         for (int i = 0; i < getChildCount(); i++) getChildAt(i).setSelected(i == index);
-        boolean moving = (Math.abs(position - index) > .03f || stretch > .02f) && ValueAnimator.areAnimatorsEnabled();
+        boolean moving = (Math.abs(position - index) > .03f || Math.abs(bend) > .02f) && ValueAnimator.areAnimatorsEnabled();
         settle(index);
         if (navigation != null) removeCallbacks(navigation);
         navigation = action;
@@ -99,36 +98,26 @@ final class GlassDock extends LinearLayout {
 
     private void settle(int index) {
         if (movement != null) movement.cancel();
-        if (!ValueAnimator.areAnimatorsEnabled() || (Math.abs(position - index) < .015f && stretch < .015f)) {
-            position = index;
-            stretch = 0;
-            shear = 0;
-            lift = 1f;
-            refract(null, 0f);
-            invalidate();
+        final float start = position, travel = index - start, startBend = bend, startLift = lift;
+        final float strength = Math.min(1f, Math.abs(travel) + Math.abs(startBend));
+        if (!ValueAnimator.areAnimatorsEnabled() || (strength < .012f && Math.abs(lift) < .015f)) {
+            drawAt(index, 0f, 0f);
             return;
         }
-        final float start = position, travel = index - start, startStretch = stretch;
-        final float startLift = lift, startShear = shear;
         final float direction = Math.signum(travel);
-        final float strength = Math.min(1f, Math.max(Math.abs(travel), startStretch * 4f));
-        final View target = getChildAt(index);
         movement = ValueAnimator.ofFloat(0f, 1f);
-        movement.setDuration(360);
+        movement.setDuration(350 + Math.round(34 * Math.min(2f, Math.abs(travel))));
         movement.setInterpolator(value -> value);
         movement.addUpdateListener(animation -> {
             float t = (float) animation.getAnimatedValue();
-            float remaining = 1f - Math.min(1f, t / .82f);
+            float remaining = 1f - Math.min(1f, t / .75f);
             float glide = 1f - remaining * remaining * remaining;
-            float contact = pulse(t, .36f, .91f);
-            float arrival = pulse(t, .61f, 1f);
-            position = start + travel * glide + direction * strength * .034f * arrival;
-            stretch = startStretch * (1f - t) * (1f - t)
-                    + strength * (.14f * contact + .036f * arrival);
-            shear = startShear * (1f - t) * (1f - t) - direction * strength * .12f * contact;
-            lift = startLift * (1f - t) + t - strength * .85f * contact + strength * .55f * arrival;
-            refract(target, direction * strength * contact);
-            invalidate();
+            float stretch = pulse(t, 0f, .75f);
+            float arrival = pulse(t, .52f, 1f);
+            float carry = (1f - t) * (1f - t) * (1f - t);
+            drawAt(start + travel * glide + direction * .062f * strength * arrival,
+                    clamp(startBend * carry + direction * strength * stretch, -1f, 1f),
+                    startLift * carry + strength * arrival);
         });
         movement.start();
     }
@@ -139,53 +128,64 @@ final class GlassDock extends LinearLayout {
         return (float) (wave * wave);
     }
 
-    private void refract(View target, float strength) {
-        if (refractedItem != null && (strength == 0f || refractedItem != target)) {
-            refractedItem.setTranslationX(0f);
-            refractedItem.setScaleX(1f);
-            refractedItem.setScaleY(1f);
-            refractedItem = null;
+    private void drawAt(float next, float distortion, float expansion) {
+        position = next;
+        bend = distortion;
+        lift = expansion;
+        for (int i = 0; i < getChildCount(); i++) {
+            View item = getChildAt(i);
+            float shift = bend * Math.max(0f, 1f - Math.abs(position - i) / .87f);
+            item.setTranslationX(look.dp(2.4f) * shift);
+            item.setScaleX(1f + .085f * Math.abs(shift));
+            item.setScaleY(1f - .042f * Math.abs(shift));
         }
-        if (target != null && strength != 0f) {
-            refractedItem = target;
-            target.setTranslationX(look.dp(2) * strength);
-            target.setScaleX(1f + .06f * Math.abs(strength));
-            target.setScaleY(1f - .04f * Math.abs(strength));
-        }
+        invalidate();
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         if (w <= 0 || h <= 0) return;
         track.set(look.dp(3), look.dp(5), w - look.dp(3), h - look.dp(8));
+        trackFill = vertical(track.top, track.bottom,
+                alpha(look.glass, look.frosted ? 225 : 84),
+                alpha(look.glass, look.frosted ? 202 : 58),
+                alpha(look.glass, look.frosted ? 223 : 77));
+        trackRim = vertical(track.top, track.bottom,
+                look.dark ? 0x45ffffff : 0xc4ffffff, 0x28ffffff, look.dark ? 0x7e100e23 : 0x32636177);
         lensFill = vertical(track.top, track.bottom,
-                look.dark ? alpha(look.primary, 75) : 0xbdffffff,
-                alpha(look.chat, look.frosted ? 222 : 171), alpha(look.primary, look.dark ? 104 : 64));
-        lensRim = vertical(track.top, track.bottom, look.dark ? 0xa3f5e4ff : 0xf2ffffff,
-                alpha(look.primary, 48), alpha(look.primary, look.dark ? 122 : 92));
+                look.dark ? 0x20ffffff : 0x38ffffff,
+                look.dark ? 0x27c6c4df : 0x21667088,
+                look.dark ? 0x34c6c4df : 0x35667088);
+        lensRim = vertical(track.top, track.bottom, look.dark ? 0x68ffffff : 0x9affffff,
+                0x15ffffff, look.dark ? 0x54100e23 : 0x32636177);
     }
 
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         if (lensFill == null || getChildCount() == 0) return;
         paint.setColor(0xffffffff);
-        float step = (getWidth() - getPaddingLeft() - getPaddingRight()) / (float) getChildCount();
+        drawCapsule(canvas, track, trackFill, trackRim, look.dp(1));
+        float step = cellWidth();
         float center = getPaddingLeft() + (position + .5f) * step;
-        float width = step - look.dp(3) + step * (stretch + .052f * lift);
-        center = Math.max(track.left + width / 2 + look.dp(2), Math.min(center, track.right - width / 2 - look.dp(2)));
-        float inset = look.dp(5) + stretch * look.dp(9) - lift * look.dp(2);
+        float tension = Math.abs(bend);
+        float width = step * (.99f + .23f * tension + .061f * lift);
+        float edge = width / 2 + look.dp(2);
+        center = clamp(center, track.left + edge, track.right - edge);
+        float inset = look.dp(2) + tension * look.dp(4) - lift * look.dp(2);
         lens.set(center - width / 2, track.top + inset, center + width / 2, track.bottom - inset);
         canvas.save();
         canvas.translate(0, lens.centerY());
-        canvas.skew(shear, 0);
+        canvas.skew(-bend * .14f, 0);
         canvas.translate(0, -lens.centerY());
         drawCapsule(canvas, lens, lensFill, lensRim, look.dp(1));
-        optics.setScale(lens.width(), lens.height());
-        optics.postTranslate(lens.left, lens.top);
+        optics.setScale(bend < 0 ? -lens.width() : lens.width(), lens.height());
+        optics.postTranslate(bend < 0 ? lens.right : lens.left, lens.top);
         reflection.setLocalMatrix(optics);
+        paint.setAlpha(Math.round(255 * (.18f + .66f * tension + .13f * lift)));
         paint.setShader(reflection);
         canvas.drawRoundRect(lens, lens.height() / 2, lens.height() / 2, paint);
         paint.setShader(null);
+        paint.setAlpha(255);
         canvas.restore();
     }
 
@@ -206,6 +206,11 @@ final class GlassDock extends LinearLayout {
     }
 
     private static int alpha(int color, int value) { return (color & 0x00ffffff) | (value << 24); }
+    private static float clamp(float value, float min, float max) { return Math.max(min, Math.min(max, value)); }
+
+    private float cellWidth() {
+        return (getWidth() - getPaddingLeft() - getPaddingRight()) / (float) getChildCount();
+    }
 
     @Override public boolean onInterceptTouchEvent(MotionEvent event) {
         if ((accessibility != null && accessibility.isTouchExplorationEnabled()) || !ValueAnimator.areAnimatorsEnabled())
@@ -224,6 +229,7 @@ final class GlassDock extends LinearLayout {
                     slide(event.getX());
                     return true;
                 }
+                if (Math.abs(event.getY() - downY) > touchSlop) beganInside = false;
             }
             case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> beganInside = false;
             default -> { }
@@ -238,7 +244,7 @@ final class GlassDock extends LinearLayout {
             case MotionEvent.ACTION_UP -> {
                 dragging = false;
                 beganInside = false;
-                if (event.getY() < 0 || event.getY() > getHeight()) settle(selected);
+                if (event.getY() < -look.dp(20) || event.getY() > getHeight() + look.dp(20)) settle(selected);
                 else {
                     slide(event.getX());
                     getChildAt(Math.round(position)).performClick();
@@ -255,23 +261,18 @@ final class GlassDock extends LinearLayout {
     }
 
     private void slide(float x) {
-        float step = (getWidth() - getPaddingLeft() - getPaddingRight()) / (float) getChildCount();
+        float step = cellWidth();
         if (step <= 0f) return;
-        float next = Math.max(0, Math.min(getChildCount() - 1f, (x - getPaddingLeft()) / step - .5f));
-        float direction = Math.max(-1f, Math.min(1f, (next - position) * 5f));
-        position = next;
-        stretch = .19f;
-        shear = -.10f * direction;
-        lift = .15f;
-        int nearby = Math.round(position);
-        refract(getChildAt(nearby), direction * (1f - 2f * Math.abs(nearby - position)));
-        invalidate();
+        float next = clamp((x - getPaddingLeft()) / step - .5f, 0f, getChildCount() - 1f);
+        float delta = next - position;
+        float nextBend = Math.abs(delta) > .006f ? bend * .30f + clamp(delta * 4f, -1f, 1f) * .70f : bend;
+        drawAt(next, nextBend, .18f);
     }
 
     @Override protected void onDetachedFromWindow() {
         if (movement != null) movement.cancel();
         if (navigation != null) removeCallbacks(navigation);
-        refract(null, 0f);
+        drawAt(selected, 0f, 0f);
         super.onDetachedFromWindow();
     }
 }

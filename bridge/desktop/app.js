@@ -366,14 +366,25 @@ const mobileDock = matchMedia("(max-width:600px)");
 const navigationDock = byId("navigation");
 const dockLens = navigationDock.querySelector(".dock-selection");
 const dockTabs = [...navigationDock.querySelectorAll("[data-view]")];
-let dockMotion, dockRefraction, dockCellWidth = 0;
-new ResizeObserver(([entry]) => { dockCellWidth = entry.contentRect.width; }).observe(dockLens);
-function cancelDockMotion() {
-  dockMotion?.cancel();
-  dockRefraction?.cancel();
-}
-reduceMotion.addEventListener("change", () => { if (reduceMotion.matches) cancelDockMotion(); });
-mobileDock.addEventListener("change", cancelDockMotion);
+const dockIndex = (name) => dockTabs.findIndex((tab) => tab.dataset.view === name);
+const dockState = { position: 0, bend: 0, lift: 0 };
+const refractedTabs = new Set();
+let dockFrame = 0, dockPointer = null, ignoreDockClick = false;
+reduceMotion.addEventListener("change", resetDock);
+mobileDock.addEventListener("change", resetDock);
+navigationDock.addEventListener("pointerdown", beginDockDrag);
+navigationDock.addEventListener("pointermove", followDockDrag);
+navigationDock.addEventListener("pointerup", finishDockDrag);
+navigationDock.addEventListener("pointercancel", finishDockDrag);
+navigationDock.addEventListener("lostpointercapture", (event) => {
+  if (event.target === navigationDock) finishDockDrag(event);
+});
+navigationDock.addEventListener("click", (event) => {
+  if (!ignoreDockClick || event.detail === 0) return;
+  ignoreDockClick = false;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
 const darkPreference = matchMedia("(prefers-color-scheme: dark)");
 const settings = { mode: "system", theme: "petal", glass: "clear", language: "system" };
 const choices = { mode: ["light", "dark", "system"], theme: ["petal", "mint"], glass: ["clear", "frost"],
@@ -635,45 +646,141 @@ document.querySelectorAll("[data-view]").forEach((nav) => { nav.onclick = () => 
 function moveDock(name) {
   const previous = navigationDock.dataset.active;
   if (previous === name) return;
-  const fromIndex = dockTabs.findIndex((tab) => tab.dataset.view === previous);
-  const toIndex = dockTabs.findIndex((tab) => tab.dataset.view === name);
-  const animate = previous !== "overview" && name !== "overview" && mobileDock.matches
-    && !reduceMotion.matches && dockCellWidth > 0 && fromIndex >= 0 && toIndex >= 0;
-  // A settled tab needs no layout reads. Only a tap during travel samples the current lens.
-  const current = animate && dockMotion?.playState === "running" ? getComputedStyle(dockLens).transform : null;
-  const matrix = current && current !== "none" ? new DOMMatrixReadOnly(current) : null;
-  const from = matrix ? matrix.m41 * 100 / dockCellWidth : fromIndex * 100;
-  cancelDockMotion();
   navigationDock.dataset.active = name;
-  if (!animate) return;
-  const to = toIndex * 100;
-  const distance = to - from;
-  if (Math.abs(distance) < 1) return;
-  const dir = Math.sign(distance);
-  const deformation = Math.min(1, Math.abs(distance) / 55);
-  const rest = (x) => pose(x, 1.055, 1.065, 0);
-  function pose(x, width, height, tilt) {
-    return "translate3d(" + x + "%,0,0) skewX(" + tilt + "deg) scale(" + width + "," + height + ")";
+  if (!mobileDock.matches || reduceMotion.matches || previous === "overview" || name === "overview") {
+    resetDock();
+  } else {
+    settleDock(dockIndex(name));
   }
-  const duration = 360;
-  dockMotion = dockLens.animate([
-    { transform: matrix ? current : rest(from), easing: "cubic-bezier(.25,.58,.38,.95)" },
-    { transform: pose(to - dir * Math.min(19, Math.abs(distance) * .36), 1.14, .93, dir * -3 * deformation),
-      offset: .45, easing: "cubic-bezier(.21,.74,.28,1)" },
-    { transform: pose(to - dir * 2.4 * deformation, 1.18, .96, dir * -6 * deformation), offset: .64 },
-    { transform: pose(to + dir * 3.5 * deformation, 1.10, 1.10, dir * 1.4 * deformation),
-      offset: .79, easing: "cubic-bezier(.25,.55,.42,1)" },
-    { transform: rest(to) },
-  ], { duration });
-  const label = dockTabs[toIndex].querySelector("span");
-  dockRefraction = label.animate([
-    { transform: "none", offset: 0 },
-    { transform: "none", offset: .43 },
-    { transform: "translateX(" + dir * 1.5 * deformation + "px) skewX(" + -dir * 6 * deformation +
-        "deg) scale(1.075,.95)", offset: .65 },
-    { transform: "translateX(" + -dir * .45 * deformation + "px) scale(.985,1.025)", offset: .83 },
-    { transform: "none", offset: 1 },
-  ], { duration, easing: "ease-in-out" });
+}
+
+function resetDock() {
+  cancelAnimationFrame(dockFrame);
+  dockPointer = null;
+  ignoreDockClick = false;
+  clearDockDrawing();
+}
+
+function clearDockDrawing() {
+  dockFrame = 0;
+  Object.assign(dockState, { position: Math.max(0, dockIndex(navigationDock.dataset.active)), bend: 0, lift: 0 });
+  dockLens.style.removeProperty("transform");
+  dockLens.style.removeProperty("--reflected-light");
+  dockLens.style.removeProperty("--reflection-side");
+  for (const tab of refractedTabs) tab.style.removeProperty("--optical-shift");
+  refractedTabs.clear();
+}
+
+function drawDock(position, bend, lift) {
+  Object.assign(dockState, { position, bend, lift });
+  const tension = Math.abs(bend);
+  const width = .99 + .23 * tension + .061 * lift;
+  const height = 1 - .10 * tension + .079 * lift;
+  const inset = Math.max(0, (width - 1) / 2 - .036);
+  const center = Math.max(inset, Math.min(dockTabs.length - 1 - inset, position));
+  dockLens.style.transform = `translate3d(${center * 100}%,0,0) skewX(${-bend * 8}deg) scale(${width},${height})`;
+  dockLens.style.setProperty("--reflected-light", .18 + .66 * tension + .13 * lift);
+  dockLens.style.setProperty("--reflection-side", bend < 0 ? -1 : 1);
+  for (const [index, tab] of dockTabs.entries()) {
+    const proximity = Math.max(0, 1 - Math.abs(position - index) / .87);
+    const refraction = bend * proximity;
+    if (Math.abs(refraction) > .015) {
+      tab.style.setProperty("--optical-shift",
+        `translateX(${refraction * 2.4}px) skewX(${-refraction * 7}deg) scale(${1 + Math.abs(refraction) * .085},${1 - Math.abs(refraction) * .042})`);
+      refractedTabs.add(tab);
+    } else if (refractedTabs.delete(tab)) {
+      tab.style.removeProperty("--optical-shift");
+    }
+  }
+}
+
+function settleDock(target) {
+  cancelAnimationFrame(dockFrame);
+  const { position, bend, lift } = dockState;
+  const distance = target - position;
+  const strength = Math.min(1, Math.abs(distance) + Math.abs(bend));
+  if (strength < .012 && Math.abs(lift) < .015) { clearDockDrawing(); return; }
+  const direction = Math.sign(distance);
+  const duration = 350 + 34 * Math.min(2, Math.abs(distance));
+  const start = performance.now();
+  function frame(now) {
+    const progress = Math.min(1, (now - start) / duration);
+    if (progress >= 1) { clearDockDrawing(); return; }
+    const glide = Math.min(1, progress / .75);
+    const travel = 1 - (1 - glide) ** 3;
+    const stretch = Math.sin(Math.PI * glide) ** 2;
+    const arrival = Math.sin(Math.PI * Math.max(0, (progress - .52) / .48)) ** 2;
+    const carry = (1 - progress) ** 3;
+    drawDock(position + distance * travel + direction * .062 * strength * arrival,
+      Math.max(-1, Math.min(1, bend * carry + direction * strength * stretch)),
+      lift * carry + strength * arrival);
+    dockFrame = requestAnimationFrame(frame);
+  }
+  dockFrame = requestAnimationFrame(frame);
+}
+
+function beginDockDrag(event) {
+  if (!event.isPrimary || event.button !== 0) return;
+  ignoreDockClick = false;
+  if (!mobileDock.matches || reduceMotion.matches || navigationDock.dataset.active === "overview") return;
+  dockPointer = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
+}
+
+function followDockDrag(event) {
+  const pointer = dockPointer;
+  if (pointer?.id !== event.pointerId) return;
+  if (!pointer.dragging) {
+    const dx = Math.abs(event.clientX - pointer.x);
+    const dy = Math.abs(event.clientY - pointer.y);
+    if (dy > 7 && dy > dx) { dockPointer = null; return; }
+    if (dx < 7) return;
+    const bounds = navigationDock.getBoundingClientRect();
+    const first = dockTabs[0].getBoundingClientRect();
+    if (!first.width) { dockPointer = null; return; }
+    cancelAnimationFrame(dockFrame);
+    dockFrame = 0;
+    pointer.dragging = true;
+    pointer.cell = first.width;
+    pointer.origin = first.left + first.width / 2;
+    pointer.position = dockState.position;
+    pointer.bend = dockState.bend;
+    pointer.top = bounds.top;
+    pointer.bottom = bounds.bottom;
+    navigationDock.setPointerCapture(event.pointerId);
+  }
+  updateDockPointer(pointer, event.clientX);
+  if (!dockFrame) {
+    dockFrame = requestAnimationFrame(() => {
+      dockFrame = 0;
+      drawDock(pointer.position, pointer.bend, .18);
+    });
+  }
+}
+
+function updateDockPointer(pointer, x) {
+  const position = Math.max(0, Math.min(dockTabs.length - 1, (x - pointer.origin) / pointer.cell));
+  const delta = position - pointer.position;
+  pointer.position = position;
+  if (Math.abs(delta) > .006) {
+    pointer.bend = pointer.bend * .30 + Math.max(-1, Math.min(1, delta * 4)) * .70;
+  }
+}
+
+function finishDockDrag(event) {
+  const pointer = dockPointer;
+  if (pointer?.id !== event.pointerId) return;
+  dockPointer = null;
+  if (!pointer.dragging) return;
+  cancelAnimationFrame(dockFrame);
+  dockFrame = 0;
+  ignoreDockClick = event.type === "pointerup";
+  if (ignoreDockClick) updateDockPointer(pointer, event.clientX);
+  drawDock(pointer.position, pointer.bend, .18);
+  const inside = event.type === "pointerup" && event.clientY >= pointer.top - 22 && event.clientY <= pointer.bottom + 22;
+  const target = inside ? Math.round(pointer.position) : dockIndex(navigationDock.dataset.active);
+  const name = dockTabs[target].dataset.view;
+  if (name === navigationDock.dataset.active) settleDock(target);
+  else void chooseView(name);
 }
 function watchDiff(generation) {
   const status = node("p", t("读取中…"), "diff-live-status context-label");

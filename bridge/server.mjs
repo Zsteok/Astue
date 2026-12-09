@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { readFile, readdir, realpath } from "node:fs/promises";
+import { readFile, readdir, realpath, stat } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { pipeline } from "node:stream/promises";
@@ -26,6 +26,17 @@ const publicAssets = {
 function json(response, status, data) {
   response.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
   response.end(JSON.stringify(data));
+}
+
+async function previewRevision() {
+  const entries = await Promise.all(Object.entries(publicAssets).map(async ([path, [file]]) => {
+    const info = await stat(asset(file), { bigint: true });
+    return [path, [info.mtimeNs, info.ctimeNs, info.size].join("-")];
+  }));
+  const styles = Object.fromEntries(entries.filter(([path]) => path.endsWith(".css")));
+  const page = createHash("sha256")
+    .update(JSON.stringify(entries.filter(([path]) => !path.endsWith(".css")))).digest("hex");
+  return { page, styles };
 }
 
 function authorized(header, token) {
@@ -75,6 +86,21 @@ export async function start(options) {
     try {
       const url = new URL(request.url, "http://localhost");
       const { pathname } = url;
+      if (options.livePreview && request.method === "GET") {
+        if (pathname === "/__preview/revision") return json(response, 200, await previewRevision());
+        if (pathname === "/__preview/reload.js") {
+          response.setHeader("Content-Type", "text/javascript; charset=utf-8");
+          response.end(await readFile(asset("live-preview.js")));
+          return;
+        }
+        if (pathname === "/") {
+          const html = await readFile(asset("index.html"), "utf8");
+          response.setHeader("Content-Type", "text/html; charset=utf-8");
+          response.end(html.replace("<html ", "<html data-live-preview ")
+            .replace("</body>", '<script type="module" src="/__preview/reload.js"></script></body>'));
+          return;
+        }
+      }
       const publicAsset = publicAssets[pathname];
       if (request.method === "GET" && Array.isArray(publicAsset)) {
         response.writeHead(200, { "Content-Type": publicAsset[1] });
@@ -173,9 +199,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     root: { type: "string" }, port: { type: "string", default: "8765" },
     mode: { type: "string", default: "mock" }, artifacts: { type: "string" },
     transport: { type: "string" }, schedule: { type: "string" }, thread: { type: "string" }, codex: { type: "string" },
+    "live-preview": { type: "boolean" },
   } });
   const server = await start({ ...values, port: Number(values.port), token: process.env.ASTUE_TOKEN,
-    binary: values.codex, threadId: values.thread });
+    binary: values.codex, threadId: values.thread, livePreview: values["live-preview"] });
   console.log("Astue " + values.mode + " · http://127.0.0.1:" + server.address().port);
   process.once("SIGINT", () => server.close());
   process.once("SIGTERM", () => server.close());

@@ -20,6 +20,7 @@ test("two clients share live changes, a card, failure and revision history", asy
   });
   assert.equal((await fetch(base + "/api/state")).status, 401);
   assert.equal((await fetch(base)).status, 200);
+  assert.equal((await fetch(base + "/__preview/revision")).status, 401);
   assert.equal((await fetch(base + "/locale.js")).status, 200);
   const catalog = await fetch(base + "/ui.tsv");
   assert.equal(catalog.status, 200);
@@ -46,6 +47,18 @@ test("two clients share live changes, a card, failure and revision history", asy
   assert.equal(reattached.status, "failed");
   assert.equal(reattached.failure, 1);
   assert.ok(reattached.messages.some((message) => message.text === "/card"));
+});
+
+test("live preview explicitly enables the browser reload client", async (t) => {
+  const server = await start({ port: 0, token, livePreview: true });
+  t.after(() => server.close());
+  const base = "http://127.0.0.1:" + server.address().port;
+  assert.match(await (await fetch(base)).text(), /data-live-preview/);
+  assert.equal((await fetch(base + "/__preview/reload.js")).status, 200);
+  const revision = await (await fetch(base + "/__preview/revision")).json();
+  assert.match(revision.page, /^[a-f0-9]{64}$/);
+  assert.ok(revision.styles["/material.css"]);
+  assert.equal((await fetch(base + "/api/state")).status, 401);
 });
 
 test("workspace avoids ignored secrets and confines artifact downloads", async (t) => {

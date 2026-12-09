@@ -568,7 +568,9 @@ async function monitor() {
   await poll();
   setTimeout(monitor, 1050);
 }
-void chooseView(location.hash === "#overview" ? "overview" : "chat");
+const launchView = location.hash.slice(1);
+const previewLink = desktopMaterial.hasAttribute("data-live-preview") && Object.hasOwn(views, launchView);
+void chooseView(previewLink || launchView === "overview" ? launchView : "chat");
 void monitor();
 
 function showPanel(body) { byId("workspace").replaceChildren(...body); }

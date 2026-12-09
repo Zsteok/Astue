@@ -224,10 +224,14 @@ select { min-height:40px; font-size:12px; }
   .header-right .icon-button { min-height:40px;width:39px; }
   .header-right .button { min-height:40px;padding:4px 8px;font-size:12px; }
   .connection { color:var(--muted);font-size:10px;min-height:29px;padding:4px 6px; }
-  .stage { display:block;min-height:0;border-radius:20px;overflow:visible; }
+  .stage {
+    display:block;min-height:0;overflow:visible;
+    background:none;border:0;box-shadow:none;
+  }
   .main-surface {
-    min-height:0;
-    border-radius:20px;overflow:clip;
+    min-height:0;border-radius:20px;overflow:clip;
+    background:linear-gradient(to bottom,var(--surface) calc(100% - var(--dock-space) - 24px),
+      transparent calc(100% - var(--dock-space) + 8px));
   }
   .surface-header { padding:13px 13px 10px; }
   .surface-header h1 { font-size:25px; }
@@ -247,14 +251,14 @@ select { min-height:40px; font-size:12px; }
     backdrop-filter:none;-webkit-backdrop-filter:none;
   }
   .rail nav {
-    --glass-face:#ffffff42; --glass-rim:#ffffffc4; --glass-shade:#63617725;
+    --glass-face:#ffffff10; --glass-rim:#ffffffa3; --glass-shade:#63617725;
     --lens-face:#ffffff21; --lens-tint:#66708829; --lens-rim:#fff9; --lens-prism:#97bbdd65;
     --dock-ink:#4d4956; --dock-active:#504474;
     position:relative;gap:0;padding:4px 5px;border-radius:999px;touch-action:pan-y pinch-zoom;
     user-select:none;
   }
   :root[data-color=dark] .rail nav {
-    --glass-face:#28273354; --glass-rim:#ffffff3b; --glass-shade:#100e2390;
+    --glass-face:#28273323; --glass-rim:#ffffff3b; --glass-shade:#100e2390;
     --lens-face:#ffffff1b; --lens-tint:#c6c4df27; --lens-rim:#ffffff68; --lens-prism:#b4cdf04f;
     --dock-ink:#e5e1eb; --dock-active:#eedfff;
   }
@@ -269,7 +273,7 @@ select { min-height:40px; font-size:12px; }
     -webkit-backdrop-filter:blur(7px) saturate(1.22);
   }
   :root[data-glass=frost] .rail nav::before {
-    background:color-mix(in srgb,var(--surface-solid) 72%,transparent);
+    background:color-mix(in srgb,var(--surface-solid) 32%,transparent);
     backdrop-filter:blur(15px) saturate(1.14);-webkit-backdrop-filter:blur(15px) saturate(1.14);
   }
   .nav-item {
@@ -300,6 +304,7 @@ select { min-height:40px; font-size:12px; }
   #navigation[data-active=overview] .dock-selection { visibility:hidden; }
   :root[data-keyboard=true] .rail { display:none; }
   :root[data-keyboard=true] .shell { --dock-space:0px; }
+  :root[data-keyboard=true] .main-surface { background:var(--surface); }
 
   .workspace-view { padding:10px 10px calc(10px + var(--dock-space));max-height:none; }
   .overview-view { padding:11px 11px calc(11px + var(--dock-space)); }

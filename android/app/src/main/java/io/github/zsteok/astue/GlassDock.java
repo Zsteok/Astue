@@ -147,11 +147,11 @@ final class GlassDock extends LinearLayout {
         if (w <= 0 || h <= 0) return;
         track.set(look.dp(3), look.dp(5), w - look.dp(3), h - look.dp(8));
         trackFill = vertical(track.top, track.bottom,
-                alpha(look.glass, look.frosted ? 225 : 84),
-                alpha(look.glass, look.frosted ? 202 : 58),
-                alpha(look.glass, look.frosted ? 223 : 77));
+                alpha(look.glass, look.frosted ? 92 : 26),
+                alpha(look.glass, look.frosted ? 72 : 14),
+                alpha(look.glass, look.frosted ? 84 : 19));
         trackRim = vertical(track.top, track.bottom,
-                look.dark ? 0x45ffffff : 0xc4ffffff, 0x28ffffff, look.dark ? 0x7e100e23 : 0x32636177);
+                look.dark ? 0x45ffffff : 0x99ffffff, 0x1cffffff, look.dark ? 0x7e100e23 : 0x28636177);
         lensFill = vertical(track.top, track.bottom,
                 look.dark ? 0x20ffffff : 0x38ffffff,
                 look.dark ? 0x27c6c4df : 0x21667088,

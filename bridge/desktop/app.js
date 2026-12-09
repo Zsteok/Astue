@@ -363,7 +363,8 @@ const desktopMaterial = document.documentElement;
 const wideScreen = matchMedia("(min-width:851px)");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const mobileDock = matchMedia("(max-width:600px)");
-let dockStretch;
+let dockMotion;
+reduceMotion.addEventListener("change", () => { if (reduceMotion.matches) dockMotion?.cancel(); });
 const darkPreference = matchMedia("(prefers-color-scheme: dark)");
 const settings = { mode: "system", theme: "petal", glass: "clear", language: "system" };
 const choices = { mode: ["light", "dark", "system"], theme: ["petal", "mint"], glass: ["clear", "frost"],
@@ -591,17 +592,7 @@ async function chooseView(name) {
   byId("chat-view").hidden = name !== "chat";
   byId("overview-view").hidden = name !== "overview";
   byId("workspace-view").hidden = name === "chat" || name === "overview";
-  const navigation = byId("navigation");
-  const previous = navigation.dataset.active;
-  navigation.dataset.active = name;
-  if (previous !== name && previous !== "overview" && name !== "overview"
-      && mobileDock.matches && !reduceMotion.matches) {
-    dockStretch?.cancel();
-    dockStretch = navigation.querySelector(".dock-selection").animate([
-      { scale: "1 1" }, { scale: "1.21 .91", offset: .3 },
-      { scale: ".97 1.025", offset: .73 }, { scale: "1 1" },
-    ], { duration: 420, easing: "cubic-bezier(.2,.7,.25,1)" });
-  }
+  moveDock(name);
   byId("view-state").hidden = name !== "chat" || !state;
   for (const nav of document.querySelectorAll("[data-view]")) {
     if (nav.dataset.view === name) nav.setAttribute("aria-current", "page");
@@ -632,6 +623,30 @@ async function chooseView(name) {
   }
 }
 document.querySelectorAll("[data-view]").forEach((nav) => { nav.onclick = () => chooseView(nav.dataset.view); });
+function moveDock(name) {
+  const navigation = byId("navigation");
+  const previous = navigation.dataset.active;
+  if (previous === name) return;
+  const lens = navigation.querySelector(".dock-selection");
+  const animate = previous !== "overview" && name !== "overview" && mobileDock.matches
+    && !reduceMotion.matches && lens.offsetWidth > 0;
+  // Sample the rendered lens before cancelling, so a rapid tap continues from the visible position.
+  const from = animate ? new DOMMatrixReadOnly(getComputedStyle(lens).transform) : null;
+  dockMotion?.cancel();
+  navigation.dataset.active = name;
+  if (!from) return;
+  const to = new DOMMatrixReadOnly(getComputedStyle(lens).transform).m41;
+  const step = lens.offsetWidth;
+  const distance = to - from.m41;
+  const amount = Math.min(1, Math.abs(distance) / step);
+  const pose = (x, sx, sy) => "translateX(" + x + "px) scale(" + sx + "," + sy + ")";
+  dockMotion = lens.animate([
+    { transform: pose(from.m41, from.a, from.d), easing: "cubic-bezier(.22,.72,.34,1)" },
+    { transform: pose(to - distance * .11, 1 + .14 * amount, 1 - .07 * amount), offset: .57 },
+    { transform: pose(to + Math.sign(distance) * Math.min(3, Math.abs(distance) * .04), .98, 1.01), offset: .82 },
+    { transform: pose(to, 1, 1) },
+  ], { duration: 345 });
+}
 function watchDiff(generation) {
   const status = node("p", t("读取中…"), "diff-live-status context-label");
   status.setAttribute("role", "status");

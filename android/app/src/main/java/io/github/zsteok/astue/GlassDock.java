@@ -11,7 +11,7 @@ import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -20,7 +20,7 @@ import android.view.accessibility.AccessibilityManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 
-/** A translucent navigation surface with one movable lens behind the native controls. */
+/** A transparent navigation row with one movable lens behind the native controls. */
 final class GlassDock extends LinearLayout {
     private final AstueLook look;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -29,7 +29,7 @@ final class GlassDock extends LinearLayout {
     private final RadialGradient reflection;
     private final AccessibilityManager accessibility;
     private final int touchSlop;
-    private Shader trackFill, trackRim, lensFill, lensRim;
+    private Shader lensFill, lensRim;
     private ValueAnimator movement;
     private Runnable navigation;
     private int selected;
@@ -71,11 +71,15 @@ final class GlassDock extends LinearLayout {
                 new int[]{look.primary, look.secondary}));
         AstueIcon glyph = new AstueIcon(mark, look.front, look.dp(21));
         item.setCompoundDrawables(null, glyph, null, null);
-        GradientDrawable mask = new GradientDrawable();
-        mask.setCornerRadius(look.dp(24));
-        mask.setColor(0xffffffff);
-        item.setBackground(new RippleDrawable(ColorStateList.valueOf(alpha(look.primary, 28)), null, mask));
-        item.setOnFocusChangeListener((view, focused) -> invalidate());
+        GradientDrawable keyboardFocus = new GradientDrawable();
+        keyboardFocus.setCornerRadius(look.dp(24));
+        keyboardFocus.setColor(0x00000000);
+        keyboardFocus.setStroke(look.dp(1), look.primary);
+        StateListDrawable focusRing = new StateListDrawable();
+        focusRing.addState(new int[]{android.R.attr.state_focused}, keyboardFocus);
+        item.setBackground(focusRing);
+        item.setDefaultFocusHighlightEnabled(false);
+        item.setStateListAnimator(null);
         item.setOnClickListener(view -> activate(index, action));
         item.setSelected(index == selected);
         addView(item, new LinearLayout.LayoutParams(0, look.dp(50), 1f));
@@ -119,31 +123,17 @@ final class GlassDock extends LinearLayout {
         super.onSizeChanged(w, h, oldw, oldh);
         if (w <= 0 || h <= 0) return;
         track.set(look.dp(3), look.dp(5), w - look.dp(3), h - look.dp(8));
-        int base = look.dark ? 168 : look.frosted ? 153 : 97;
-        trackFill = vertical(track.top, track.bottom, alpha(look.glass, base),
-                alpha(look.glass, base / 2), alpha(look.chat, look.dark ? 137 : 89));
-        trackRim = vertical(track.top, track.bottom, look.dark ? 0x70eadbfc : 0xccffffff,
-                alpha(look.line, 48), alpha(look.primary, look.dark ? 67 : 45));
         lensFill = vertical(track.top, track.bottom,
                 look.dark ? alpha(look.primary, 75) : 0xbdffffff,
-                alpha(look.chat, look.dark ? 174 : 171), alpha(look.primary, look.dark ? 104 : 64));
+                alpha(look.chat, look.frosted ? 222 : 171), alpha(look.primary, look.dark ? 104 : 64));
         lensRim = vertical(track.top, track.bottom, look.dark ? 0xa3f5e4ff : 0xf2ffffff,
                 alpha(look.primary, 48), alpha(look.primary, look.dark ? 122 : 92));
     }
 
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        if (trackFill == null || getChildCount() == 0) return;
-        float corner = track.height() / 2;
-        paint.setShader(null);
-        paint.setStyle(Paint.Style.FILL);
-        for (int layer = 3; layer >= 1; layer--) {
-            paint.setColor(alpha(look.dark ? 0xff100a20 : look.primary, look.dark ? 12 : 6));
-            canvas.drawRoundRect(track.left + layer, track.top + look.dp(layer),
-                    track.right - layer, track.bottom + look.dp(layer), corner, corner, paint);
-        }
+        if (lensFill == null || getChildCount() == 0) return;
         paint.setColor(0xffffffff);
-        drawCapsule(canvas, track, trackFill, trackRim, look.dp(1));
         float step = (getWidth() - getPaddingLeft() - getPaddingRight()) / (float) getChildCount();
         float center = getPaddingLeft() + (position + .5f) * step;
         float width = step - look.dp(3) + step * stretch;

@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
 
-def preview = providers.gradleProperty('astuePreview').isPresent()
+def preview = true
 
 android {
     namespace 'io.github.zsteok.astue'

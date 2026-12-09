@@ -363,8 +363,17 @@ const desktopMaterial = document.documentElement;
 const wideScreen = matchMedia("(min-width:851px)");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const mobileDock = matchMedia("(max-width:600px)");
-let dockMotion;
-reduceMotion.addEventListener("change", () => { if (reduceMotion.matches) dockMotion?.cancel(); });
+const navigationDock = byId("navigation");
+const dockLens = navigationDock.querySelector(".dock-selection");
+const dockTabs = [...navigationDock.querySelectorAll("[data-view]")];
+let dockMotion, dockRefraction, dockCellWidth = 0;
+new ResizeObserver(([entry]) => { dockCellWidth = entry.contentRect.width; }).observe(dockLens);
+function cancelDockMotion() {
+  dockMotion?.cancel();
+  dockRefraction?.cancel();
+}
+reduceMotion.addEventListener("change", () => { if (reduceMotion.matches) cancelDockMotion(); });
+mobileDock.addEventListener("change", cancelDockMotion);
 const darkPreference = matchMedia("(prefers-color-scheme: dark)");
 const settings = { mode: "system", theme: "petal", glass: "clear", language: "system" };
 const choices = { mode: ["light", "dark", "system"], theme: ["petal", "mint"], glass: ["clear", "frost"],
@@ -624,28 +633,47 @@ async function chooseView(name) {
 }
 document.querySelectorAll("[data-view]").forEach((nav) => { nav.onclick = () => chooseView(nav.dataset.view); });
 function moveDock(name) {
-  const navigation = byId("navigation");
-  const previous = navigation.dataset.active;
+  const previous = navigationDock.dataset.active;
   if (previous === name) return;
-  const lens = navigation.querySelector(".dock-selection");
+  const fromIndex = dockTabs.findIndex((tab) => tab.dataset.view === previous);
+  const toIndex = dockTabs.findIndex((tab) => tab.dataset.view === name);
   const animate = previous !== "overview" && name !== "overview" && mobileDock.matches
-    && !reduceMotion.matches && lens.offsetWidth > 0;
-  // Sample the rendered lens before cancelling, so a rapid tap continues from the visible position.
-  const from = animate ? new DOMMatrixReadOnly(getComputedStyle(lens).transform) : null;
-  dockMotion?.cancel();
-  navigation.dataset.active = name;
-  if (!from) return;
-  const to = new DOMMatrixReadOnly(getComputedStyle(lens).transform).m41;
-  const step = lens.offsetWidth;
-  const distance = to - from.m41;
-  const amount = Math.min(1, Math.abs(distance) / step);
-  const pose = (x, sx, sy) => "translateX(" + x + "px) scale(" + sx + "," + sy + ")";
-  dockMotion = lens.animate([
-    { transform: pose(from.m41, from.a, from.d), easing: "cubic-bezier(.22,.72,.34,1)" },
-    { transform: pose(to - distance * .11, 1 + .14 * amount, 1 - .07 * amount), offset: .57 },
-    { transform: pose(to + Math.sign(distance) * Math.min(3, Math.abs(distance) * .04), .98, 1.01), offset: .82 },
-    { transform: pose(to, 1, 1) },
-  ], { duration: 345 });
+    && !reduceMotion.matches && dockCellWidth > 0 && fromIndex >= 0 && toIndex >= 0;
+  // A settled tab needs no layout reads. Only a tap during travel samples the current lens.
+  const current = animate && dockMotion?.playState === "running" ? getComputedStyle(dockLens).transform : null;
+  const matrix = current && current !== "none" ? new DOMMatrixReadOnly(current) : null;
+  const from = matrix ? matrix.m41 * 100 / dockCellWidth : fromIndex * 100;
+  cancelDockMotion();
+  navigationDock.dataset.active = name;
+  if (!animate) return;
+  const to = toIndex * 100;
+  const distance = to - from;
+  if (Math.abs(distance) < 1) return;
+  const dir = Math.sign(distance);
+  const deformation = Math.min(1, Math.abs(distance) / 55);
+  const rest = (x) => pose(x, 1.055, 1.065, 0);
+  function pose(x, width, height, tilt) {
+    return "translate3d(" + x + "%,0,0) skewX(" + tilt + "deg) scale(" + width + "," + height + ")";
+  }
+  const duration = 360;
+  dockMotion = dockLens.animate([
+    { transform: matrix ? current : rest(from), easing: "cubic-bezier(.25,.58,.38,.95)" },
+    { transform: pose(to - dir * Math.min(19, Math.abs(distance) * .36), 1.14, .93, dir * -3 * deformation),
+      offset: .45, easing: "cubic-bezier(.21,.74,.28,1)" },
+    { transform: pose(to - dir * 2.4 * deformation, 1.18, .96, dir * -6 * deformation), offset: .64 },
+    { transform: pose(to + dir * 3.5 * deformation, 1.10, 1.10, dir * 1.4 * deformation),
+      offset: .79, easing: "cubic-bezier(.25,.55,.42,1)" },
+    { transform: rest(to) },
+  ], { duration });
+  const label = dockTabs[toIndex].querySelector("span");
+  dockRefraction = label.animate([
+    { transform: "none", offset: 0 },
+    { transform: "none", offset: .43 },
+    { transform: "translateX(" + dir * 1.5 * deformation + "px) skewX(" + -dir * 6 * deformation +
+        "deg) scale(1.075,.95)", offset: .65 },
+    { transform: "translateX(" + -dir * .45 * deformation + "px) scale(.985,1.025)", offset: .83 },
+    { transform: "none", offset: 1 },
+  ], { duration, easing: "ease-in-out" });
 }
 function watchDiff(generation) {
   const status = node("p", t("读取中…"), "diff-live-status context-label");

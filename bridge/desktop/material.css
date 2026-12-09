@@ -247,6 +247,7 @@ select { min-height:40px; font-size:12px; }
   }
   .rail nav { position:relative;isolation:isolate;gap:0; }
   .nav-item { z-index:1;min-height:47px;gap:1px;align-content:center;border:0;border-radius:999px;-webkit-tap-highlight-color:transparent; }
+  .nav-item span { display:block;transform-origin:center; }
   .nav-item[aria-current=page],.nav-item:hover,.nav-item:active { background:none;box-shadow:none; }
   .dock-selection {
     display:block;pointer-events:none;position:absolute;inset:2px auto 2px 0;width:20%;border-radius:999px;
@@ -254,7 +255,7 @@ select { min-height:40px; font-size:12px; }
       linear-gradient(156deg,color-mix(in srgb,var(--pressed) 67%,transparent),
         color-mix(in srgb,var(--accent-hi) 24%,transparent));
     box-shadow:inset 0 1px 1px var(--glint),inset 0 -1px 1px color-mix(in srgb,var(--accent) 27%,transparent);
-    transform:translateX(calc(var(--position,0)*100%));
+    transform:translate3d(calc(var(--position,0)*100%),0,0) scale(1.055,1.065);
   }
   #navigation[data-active=files] { --position:1; }
   #navigation[data-active=diff] { --position:2; }

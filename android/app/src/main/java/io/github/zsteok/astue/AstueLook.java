@@ -5,6 +5,7 @@ import android.animation.ObjectAnimator;
 import android.animation.StateListAnimator;
 import android.animation.ValueAnimator;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -17,6 +18,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowManager;
 import android.view.animation.OvershootInterpolator;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -24,9 +26,11 @@ import android.widget.EditText;
 import android.widget.SeekBar;
 import android.widget.Spinner;
 import android.widget.TextView;
+import java.util.ArrayList;
 
 final class AstueLook {
     private final Context context;
+    private final ArrayList<Window> popups = new ArrayList<>();
     final boolean dark;
     final int page, front, secondary, primary, glass, tile, chat, line, light, danger, dangerText;
     final int[] background;
@@ -100,6 +104,7 @@ final class AstueLook {
         states.addState(new int[]{android.R.attr.state_pressed}, glass(face, radius, 108, alpha(primary, 156)));
         states.addState(new int[]{android.R.attr.state_focused}, glass(face, radius, 93, alpha(primary, 172)));
         states.addState(new int[]{android.R.attr.state_selected}, glass(primary, radius, 78, alpha(primary, 135)));
+        states.addState(new int[]{android.R.attr.state_activated}, glass(primary, radius, 78, alpha(primary, 135)));
         states.addState(new int[]{}, glass(face, radius, opacity, emphasized ? alpha(primary, 110) : edge));
         return states;
     }
@@ -126,32 +131,22 @@ final class AstueLook {
         spinner.setPaddingRelative(dp(9), 0, dp(32), 0);
         spinner.setMinimumHeight(dp(43));
         background(spinner, frame);
-        spinner.setPopupBackgroundDrawable(panel(14));
         pressMotion(spinner);
     }
 
-    ArrayAdapter<String> options(String[] labels, boolean dropdown) {
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(context,
-                dropdown ? android.R.layout.simple_spinner_item : android.R.layout.simple_list_item_1, labels) {
+    ArrayAdapter<String> options(String[] labels, boolean spinner) {
+        return new ArrayAdapter<>(context,
+                spinner ? android.R.layout.simple_spinner_item : android.R.layout.simple_list_item_1, labels) {
             @Override public View getView(int position, View convertView, ViewGroup parent) {
                 TextView row = (TextView) super.getView(position, convertView, parent);
                 row.setTextColor(front);
-                if (!dropdown) {
+                if (!spinner) {
                     row.setMinHeight(dp(46));
                     background(row, new InsetDrawable(control(glass, 11, false), dp(9), dp(2), dp(9), dp(2)));
                 }
                 return row;
             }
-
-            @Override public View getDropDownView(int position, View convertView, ViewGroup parent) {
-                TextView row = (TextView) super.getDropDownView(position, convertView, parent);
-                row.setTextColor(front);
-                row.setMinHeight(dp(44));
-                return row;
-            }
         };
-        if (dropdown) adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        return adapter;
     }
 
     void slider(SeekBar bar) {
@@ -162,22 +157,19 @@ final class AstueLook {
         bar.setProgressBackgroundTintList(ColorStateList.valueOf(alpha(primary, 58)));
     }
 
-    GradientDrawable panel(float radius) {
+    private GradientDrawable panel(boolean blur) {
+        int opacity = frosted ? 234 : blur ? 186 : 218;
         GradientDrawable shape = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{alpha(glass, dark ? 247 : 242), alpha(tile, frosted ? 253 : 229)});
-        shape.setCornerRadius(dp(radius));
+                new int[]{alpha(glass, Math.min(247, opacity + 18)), alpha(tile, opacity)});
+        shape.setCornerRadius(dp(26));
         shape.setStroke(dp(1), alpha(Color.WHITE, dark ? 61 : 202));
         return shape;
     }
 
+    GradientDrawable popupSurface() { return panel(false); }
+
     AlertDialog show(AlertDialog dialog) {
-        dialog.show();
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawable(new InsetDrawable(panel(24), dp(12)));
-            window.setDimAmount(.26f);
-            if (android.os.Build.VERSION.SDK_INT >= 31) window.setBackgroundBlurRadius(dp(14));
-        }
+        showPopup(dialog);
         for (int which : new int[]{AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL}) {
             Button button = dialog.getButton(which);
             if (button == null || button.getVisibility() != View.VISIBLE) continue;
@@ -191,13 +183,55 @@ final class AstueLook {
         return show(builder.create());
     }
 
+    void showPopup(Dialog dialog) {
+        Window window = dialog.getWindow();
+        if (window != null) {
+            boolean blur = android.os.Build.VERSION.SDK_INT >= 31
+                    && window.getWindowManager().isCrossWindowBlurEnabled();
+            window.setGravity(Gravity.CENTER);
+            window.setBackgroundDrawable(panel(blur));
+            window.setDimAmount(.16f);
+            int inputState = window.getAttributes().softInputMode & WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE;
+            window.setSoftInputMode(inputState | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            if (blur) window.setBackgroundBlurRadius(dp(17));
+        }
+        dialog.show();
+        if (window != null) {
+            int width = context.getResources().getDisplayMetrics().widthPixels;
+            window.setLayout(Math.min(dp(550), width - dp(28)), ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (!popups.isEmpty()) cover(popups.get(popups.size() - 1), true);
+            popups.add(window);
+            View decor = window.getDecorView();
+            decor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View view) {}
+
+                @Override public void onViewDetachedFromWindow(View view) {
+                    boolean wasTop = !popups.isEmpty() && popups.get(popups.size() - 1) == window;
+                    popups.remove(window);
+                    if (wasTop && !popups.isEmpty()) cover(popups.get(popups.size() - 1), false);
+                    view.removeOnAttachStateChangeListener(this);
+                }
+            });
+            reveal(decor);
+        }
+    }
+
+    private static void cover(Window window, boolean covered) {
+        View decor = window.getDecorView();
+        decor.animate().cancel();
+        decor.setScaleX(1f);
+        decor.setScaleY(1f);
+        decor.setAlpha(covered ? 0f : 1f);
+        window.setDimAmount(covered ? 0f : .16f);
+    }
+
     void reveal(View view) {
         if (!ValueAnimator.areAnimatorsEnabled()) return;
+        view.animate().cancel();
         view.setAlpha(0f);
         view.setScaleX(.988f);
         view.setScaleY(.974f);
-        view.setTranslationY(dp(9));
-        view.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+        view.animate().alpha(1f).scaleX(1f).scaleY(1f)
                 .setDuration(235).setInterpolator(new OvershootInterpolator(.7f)).start();
     }
 

@@ -67,7 +67,7 @@ function notice(text) {
 }
 function connectDialog() {
   byId("connect-error").hidden = true;
-  if (!byId("connection-dialog").open) byId("connection-dialog").showModal();
+  openPopup(byId("connection-dialog"));
 }
 function setConnection(text, value) {
   connection.querySelector("span").textContent = t(text);
@@ -330,7 +330,86 @@ byId("connect").onsubmit = async (event) => {
 };
 byId("open-connect").onclick = connectDialog;
 byId("welcome-connect").onclick = connectDialog;
-byId("devices").onclick = () => byId("device-dialog").showModal();
+const popupStack = [];
+
+function openPopup(dialog, focus) {
+  if (dialog.open) return;
+  byId("suggestions").replaceChildren();
+  const trigger = document.activeElement;
+  popupStack.at(-1)?.dialog.setAttribute("data-covered", "");
+  dialog.showModal();
+  popupStack.push({ dialog, trigger });
+  focus?.focus();
+}
+
+for (const dialog of document.querySelectorAll(".modal")) {
+  dialog.addEventListener("close", () => {
+    const index = popupStack.findIndex((entry) => entry.dialog === dialog);
+    if (index === -1 || dialog.open) return;
+    const wasTop = index === popupStack.length - 1;
+    const [{ trigger }] = popupStack.splice(index, 1);
+    dialog.removeAttribute("data-covered");
+    if (wasTop) {
+      const previous = popupStack.at(-1)?.dialog;
+      previous?.removeAttribute("data-covered");
+      if (trigger?.isConnected && (!previous || previous.contains(trigger))) trigger.focus({ preventScroll:true });
+    }
+  });
+}
+
+function openChoices(select) {
+  if (select.disabled || select.multiple || select.size > 1 || !select.options.length) return false;
+  const dialog = byId("choice-dialog");
+  const options = byId("choice-options");
+  const selected = select.selectedIndex;
+  byId("choice-title").textContent = select.getAttribute("aria-label")
+    || select.labels?.[0]?.firstChild?.textContent.trim() || t("请选择");
+  options.replaceChildren(...[...select.options].flatMap((option, index) => {
+    if (option.hidden) return [];
+    const control = button(option.label, index === selected ? "check" : "", () => {
+      dialog.close();
+      if (select.selectedIndex !== index && select.isConnected) {
+        select.selectedIndex = index;
+        select.dispatchEvent(new Event("input", { bubbles:true }));
+        select.dispatchEvent(new Event("change", { bubbles:true }));
+      }
+    });
+    control.setAttribute("aria-pressed", index === selected);
+    control.disabled = option.disabled || option.parentElement.disabled === true;
+    return [control];
+  }));
+  select.focus({ preventScroll:true });
+  openPopup(dialog, options.querySelector('[aria-pressed=true]:not(:disabled)') ?? options.querySelector("button:not(:disabled)"));
+  return true;
+}
+
+document.addEventListener("mousedown", (event) => {
+  const select = event.target;
+  if (event.button === 0 && select instanceof HTMLSelectElement && !select.multiple && select.size <= 1)
+    event.preventDefault();
+}, true);
+document.addEventListener("click", (event) => {
+  if (event.target instanceof HTMLSelectElement && openChoices(event.target)) event.preventDefault();
+}, true);
+document.addEventListener("keydown", (event) => {
+  if (!(event.target instanceof HTMLSelectElement)) return;
+  const opens = event.key === "Enter" || event.key === " " || event.key === "F4" ||
+    (event.key === "ArrowDown" && event.altKey);
+  if (opens && openChoices(event.target)) event.preventDefault();
+});
+byId("choice-options").addEventListener("keydown", (event) => {
+  const keys = ["ArrowUp","ArrowDown","Home","End"];
+  if (!keys.includes(event.key)) return;
+  const controls = [...event.currentTarget.querySelectorAll("button:not(:disabled)")];
+  if (!controls.length) return;
+  const index = controls.indexOf(document.activeElement);
+  const next = event.key === "Home" ? 0 : event.key === "End" ? controls.length - 1
+    : (index + (event.key === "ArrowDown" ? 1 : -1) + controls.length) % controls.length;
+  event.preventDefault();
+  controls[next].focus();
+});
+
+byId("devices").onclick = () => openPopup(byId("device-dialog"));
 document.querySelectorAll(".close-dialog").forEach((control) => { control.onclick = () => control.closest("dialog").close(); });
 byId("models").onchange = () => {
   const selected = state?.models.find((model) => model.id === byId("models").value);
@@ -455,24 +534,33 @@ for (const type of ["mode", "theme", "glass"]) {
 }
 applyAppearance();
 darkPreference.addEventListener("change", () => { if (settings.mode === "system") applyAppearance(); });
-byId("theme").onclick = () => byId("appearance-dialog").showModal();
+byId("theme").onclick = () => openPopup(byId("appearance-dialog"));
+const inspectorPanel = byId("inspector");
+const inspectorPopup = byId("inspector-dialog");
+const stage = inspectorPanel.parentElement;
 function inspector(open) {
   desktopMaterial.dataset.inspector = open ? "open" : "closed";
   const control = byId("toggle-inspector");
   control.setAttribute("aria-expanded", open);
   control.setAttribute("aria-label", t(open ? "收起运行面板" : "显示运行面板"));
+  if (!wideScreen.matches && open) openPopup(inspectorPopup);
+  else if (inspectorPopup.open) inspectorPopup.close();
 }
-inspector(wideScreen.matches);
-wideScreen.addEventListener("change", (event) => inspector(event.matches));
+function placeInspector() {
+  const target = wideScreen.matches ? stage : inspectorPopup;
+  if (inspectorPanel.parentElement !== target) target.append(inspectorPanel);
+  inspector(wideScreen.matches);
+}
+placeInspector();
+wideScreen.addEventListener("change", placeInspector);
+inspectorPopup.addEventListener("close", () => { if (!wideScreen.matches && !inspectorPopup.open) inspector(false); });
 byId("toggle-inspector").onclick = () => inspector(desktopMaterial.dataset.inspector !== "open");
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !wideScreen.matches) inspector(false);
-});
 const scrollLayer = byId("chat-scroll");
 scrollLayer.addEventListener("scroll", () => {
   document.querySelector(".surface-header").dataset.scrolled = scrollLayer.scrollTop > 4;
 }, { passive: true });
 document.addEventListener("pointerdown", (event) => {
+  if (!event.target.closest("#suggestions,#prompt,#slash,#mention")) byId("suggestions").replaceChildren();
   if (!event.isPrimary || event.button !== 0 || reduceMotion.matches) return;
   const target = event.target.closest("button:not(.nav-item,:disabled),a.button,a.brand,summary");
   if (!target) return;
@@ -505,10 +593,16 @@ const updateViewport = () => {
   if (!viewport) return;
   const open = document.activeElement === prompt && window.innerHeight - viewport.height > 105;
   desktopMaterial.dataset.keyboard = open;
+  desktopMaterial.style.setProperty("--popup-center-x", Math.round(viewport.offsetLeft + viewport.width / 2) + "px");
+  desktopMaterial.style.setProperty("--popup-center-y", Math.round(viewport.offsetTop + viewport.height / 2) + "px");
+  desktopMaterial.style.setProperty("--popup-viewport-width", Math.round(viewport.width) + "px");
+  desktopMaterial.style.setProperty("--popup-viewport-height", Math.round(viewport.height) + "px");
   if (open) desktopMaterial.style.setProperty("--visible-height", Math.round(viewport.height) + "px");
   else desktopMaterial.style.removeProperty("--visible-height");
 };
 viewport?.addEventListener("resize", updateViewport);
+viewport?.addEventListener("scroll", updateViewport);
+updateViewport();
 prompt.addEventListener("focus", updateViewport);
 prompt.addEventListener("blur", updateViewport);
 
@@ -1197,7 +1291,7 @@ function renderRoleSheet() {
   efforts.append(row);
 }
 function openRoles() {
-  byId("role-dialog").showModal();
+  openPopup(byId("role-dialog"));
   renderRoleSheet();
 }
 

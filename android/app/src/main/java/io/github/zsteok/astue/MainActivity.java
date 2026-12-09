@@ -3,6 +3,7 @@ package io.github.zsteok.astue;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Build;
@@ -16,8 +17,10 @@ import android.text.method.ScrollingMovementMethod;
 import android.view.ViewGroup;
 import android.view.View;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -41,10 +44,10 @@ public final class MainActivity extends Activity {
     private final ExecutorService requests = Executors.newFixedThreadPool(2);
     private LinearLayout root, messages, cards, suggestions, profiles, plan;
     private ScrollView history;
-    private TextView status, warning, taskStatus, sessionCount;
-    private LinearLayout runtime, welcome;
+    private TextView status, warning, taskStatus, sessionCount, feedback;
+    private LinearLayout welcome;
     private GlassDock dock;
-    private boolean runtimeExpanded;
+    private Dialog runtimePopup;
     private AstueLook look;
     private UiStrings strings;
     private EditText address, token, prompt;
@@ -53,6 +56,7 @@ public final class MainActivity extends Activity {
     private ImageButton roleTrigger, send;
     private android.widget.ImageView navigator;
     private ScrollView suggestionPane;
+    private final Runnable hideFeedback = () -> feedback.setVisibility(View.GONE);
     private int activeRole;
     private BridgeClient client;
     private SshTerminal terminal;
@@ -81,7 +85,9 @@ public final class MainActivity extends Activity {
                 getPreferences(MODE_PRIVATE).getBoolean("mint", false), dark);
         getWindow().setStatusBarColor(look.page);
         getWindow().setNavigationBarColor(look.page);
+        FrameLayout screen = new FrameLayout(this);
         root = column();
+        screen.addView(root, new FrameLayout.LayoutParams(-1, -1));
         root.setBackground(look.backdrop());
         int screenWidth = getResources().getDisplayMetrics().widthPixels;
         int padding = Math.max(dp(10), (screenWidth - dp(730)) / 2);
@@ -93,11 +99,13 @@ public final class MainActivity extends Activity {
             int topInset = Build.VERSION.SDK_INT >= 35 ? system.top : 0;
             int bottomInset = Build.VERSION.SDK_INT >= 35 ? system.bottom : 0;
             view.setPadding(padding, dp(6) + topInset, padding, dp(7) + bottomInset);
+            float centerOffset = (topInset - bottomInset) / 2f;
+            if (suggestionPane != null) suggestionPane.setTranslationY(centerOffset);
+            if (feedback != null) feedback.setTranslationY(centerOffset);
             if (dock != null) dock.setVisibility(keyboard ? TextView.GONE : TextView.VISIBLE);
-            if (runtime != null) runtime.setVisibility(!keyboard && runtimeExpanded ? TextView.VISIBLE : TextView.GONE);
             return insets;
         });
-        setContentView(root);
+        setContentView(screen);
 
         LinearLayout top = row(root);
         top.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -130,20 +138,23 @@ public final class MainActivity extends Activity {
         refreshRoleMark();
         iconButton(top, AstueIcon.Mark.TUNE, "运行面板", this::toggleRuntime, false);
 
-        runtime = column();
-        runtime.setPadding(dp(9), dp(7), dp(9), dp(5));
-        runtime.setBackground(look.raised());
-        LinearLayout.LayoutParams runtimeParams = new LinearLayout.LayoutParams(-1, -2);
-        runtimeParams.topMargin = dp(6);
-        root.addView(runtime, runtimeParams);
-        runtimeExpanded = bundle != null && bundle.getBoolean("runtime");
-        runtime.setVisibility(runtimeExpanded ? TextView.VISIBLE : TextView.GONE);
+        LinearLayout runtime = column();
+        runtime.setPadding(dp(14), dp(10), dp(14), dp(13));
+        runtimePopup = createPopup(runtime);
+        LinearLayout runtimeHeading = row(runtime);
+        runtimeHeading.setGravity(Gravity.CENTER_VERTICAL);
+        TextView heading = label(runtimeHeading, "运行面板", 23);
+        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        heading.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        button(runtimeHeading, "关闭", runtimePopup::dismiss);
 
         profiles = new HorizontalScrollViewBuilder().add(runtime);
         refreshProfiles();
         LinearLayout options = row(runtime);
-        model = new Spinner(this, Spinner.MODE_DROPDOWN);
-        effort = new Spinner(this, Spinner.MODE_DROPDOWN);
+        model = new GlassSpinner(this, look);
+        effort = new GlassSpinner(this, look);
+        model.setContentDescription(tr("后端模型"));
+        effort.setContentDescription(tr("推理强度"));
         options.addView(model, new LinearLayout.LayoutParams(0, dp(44), 3));
         options.addView(effort, new LinearLayout.LayoutParams(0, dp(44), 2));
         setChoices(model, new String[]{"后端默认"});
@@ -248,11 +259,26 @@ public final class MainActivity extends Activity {
 
         suggestionPane = new ScrollView(this);
         suggestions = column();
-        suggestions.setPadding(dp(4), dp(3), dp(4), dp(3));
-        suggestions.setBackground(look.surface(look.tile, 12));
+        suggestions.setPadding(dp(7), dp(5), dp(7), dp(5));
+        suggestionPane.setBackground(look.popupSurface());
+        suggestionPane.setElevation(dp(9));
+        suggestionPane.setClipToOutline(true);
         suggestionPane.addView(suggestions);
-        stage.addView(suggestionPane, new LinearLayout.LayoutParams(-1, dp(1)));
+        int popupWidth = Math.min(dp(420), screenWidth - dp(28));
+        screen.addView(suggestionPane, new FrameLayout.LayoutParams(popupWidth, dp(1), Gravity.CENTER));
         suggestionPane.setVisibility(TextView.GONE);
+        feedback = new TextView(this);
+        feedback.setTextColor(look.front);
+        feedback.setTextSize(13);
+        feedback.setGravity(Gravity.CENTER);
+        feedback.setPadding(dp(16), dp(9), dp(16), dp(9));
+        feedback.setMaxWidth(popupWidth);
+        feedback.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        feedback.setBackground(look.popupSurface());
+        feedback.setElevation(dp(10));
+        feedback.setVisibility(View.GONE);
+        screen.addView(feedback, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         LinearLayout composer = row(stage);
         composer.setGravity(android.view.Gravity.CENTER_VERTICAL);
         composer.setPadding(dp(6), dp(3), dp(5), dp(3));
@@ -285,6 +311,9 @@ public final class MainActivity extends Activity {
         send.setEnabled(client != null);
         send.setAlpha(send.isEnabled() ? 1f : .45f);
         if (bundle != null) prompt.setText(bundle.getString("draft", ""));
+        if (bundle != null && bundle.getBoolean("runtime")) root.post(() -> {
+            if (!isFinishing() && !isDestroyed()) toggleRuntime();
+        });
     }
 
     private void startConversation() {
@@ -295,14 +324,14 @@ public final class MainActivity extends Activity {
     }
 
     private void toggleRuntime() {
-        runtimeExpanded = runtime.getVisibility() != TextView.VISIBLE;
-        runtime.setVisibility(runtimeExpanded ? TextView.VISIBLE : TextView.GONE);
+        if (runtimePopup.isShowing()) runtimePopup.dismiss();
+        else look.showPopup(runtimePopup);
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putString("draft", prompt == null ? "" : prompt.getText().toString());
-        state.putBoolean("runtime", runtimeExpanded);
+        state.putBoolean("runtime", runtimePopup != null && runtimePopup.isShowing());
     }
 
     private void appearance() {
@@ -338,7 +367,7 @@ public final class MainActivity extends Activity {
 
     private Spinner preference(LinearLayout form, String title, String[] choices, int selected) {
         label(form, title, 13);
-        Spinner spinner = new Spinner(this, Spinner.MODE_DROPDOWN);
+        Spinner spinner = new GlassSpinner(this, look);
         spinner.setContentDescription(tr(title));
         setChoices(spinner, choices);
         spinner.setSelection(selected);
@@ -354,7 +383,8 @@ public final class MainActivity extends Activity {
     private void connectDialog() {
         LinearLayout settings = column();
         settings.setPadding(dp(16), 0, dp(16), 0);
-        mode = new Spinner(this, Spinner.MODE_DROPDOWN);
+        mode = new GlassSpinner(this, look);
+        mode.setContentDescription(tr("运行模式"));
         setChoices(mode, new String[]{"电脑桌面桥 · HTTPS", "本机 PRoot · 回环", "SSH 转发 · 回环"});
         settings.addView(mode);
         address = input("https://电脑.tailnet.ts.net");
@@ -423,6 +453,7 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
     @Override protected void onDestroy() {
+        if (runtimePopup != null) runtimePopup.dismiss();
         if (liveDiff != null) liveDiff.dismiss();
         ui.removeCallbacksAndMessages(null);
         requests.shutdownNow();
@@ -695,7 +726,7 @@ public final class MainActivity extends Activity {
             android.content.ClipboardManager clipboard = getSystemService(android.content.ClipboardManager.class);
             clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Astue", text));
             if (Build.VERSION.SDK_INT < 33)
-                android.widget.Toast.makeText(MainActivity.this, tr("已复制"), android.widget.Toast.LENGTH_SHORT).show();
+                showFeedback("已复制");
         }
     }
 
@@ -805,13 +836,40 @@ public final class MainActivity extends Activity {
 
     private void updateSuggestionHeight() {
         int count = suggestions.getChildCount();
+        boolean opening = count > 0 && suggestionPane.getVisibility() != View.VISIBLE;
         suggestionPane.setVisibility(count == 0 ? TextView.GONE : TextView.VISIBLE);
         if (count > 0) {
             android.view.ViewGroup.LayoutParams layout = suggestionPane.getLayoutParams();
-            layout.height = dp(Math.min(144, 44 * count + 6));
+            layout.height = dp(Math.min(144, 44 * count + 10));
             suggestionPane.setLayoutParams(layout);
             suggestionPane.scrollTo(0, 0);
+            if (opening) look.reveal(suggestionPane);
         }
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN && suggestionPane != null
+                && suggestionPane.getVisibility() == View.VISIBLE
+                && !containsTouch(suggestionPane, event) && !containsTouch(prompt, event)) {
+            suggestions.removeAllViews();
+            updateSuggestionHeight();
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
+    private static boolean containsTouch(View view, MotionEvent event) {
+        int[] location = new int[2];
+        view.getLocationOnScreen(location);
+        float x = event.getRawX() - location[0], y = event.getRawY() - location[1];
+        return x >= 0 && x <= view.getWidth() && y >= 0 && y <= view.getHeight();
+    }
+
+    private void showFeedback(String message) {
+        ui.removeCallbacks(hideFeedback);
+        feedback.setText(tr(message));
+        feedback.setVisibility(View.VISIBLE);
+        look.reveal(feedback);
+        ui.postDelayed(hideFeedback, 2200);
     }
 
     private void suggest(String text) {
@@ -882,7 +940,7 @@ public final class MainActivity extends Activity {
             content.addView(search);
             LinearLayout results = column();
             content.addView(results);
-            android.app.Dialog picker = sheet(content);
+            android.app.Dialog picker = popup(content);
             content.requestFocus();
             renderArtifacts(results, categories, "", picker);
             search.addTextChangedListener(new TextWatcher() {
@@ -1021,7 +1079,7 @@ public final class MainActivity extends Activity {
                     try (OutputStream out = getContentResolver().openOutputStream(destination, "wt")) {
                         if (out == null) throw new java.io.IOException("无法打开所选文件");
                         out.write(contents.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                        ui.post(() -> android.widget.Toast.makeText(this, "Markdown 已保存", android.widget.Toast.LENGTH_SHORT).show());
+                        ui.post(() -> showFeedback("Markdown 已保存"));
                     } catch (Exception error) { ui.post(() -> showError(error.getMessage())); }
                 });
             }
@@ -1249,7 +1307,7 @@ public final class MainActivity extends Activity {
     private void refreshProfiles() {
         profiles.removeAllViews();
         int width = getResources().getDisplayMetrics().widthPixels;
-        profiles.setLayoutParams(new android.widget.FrameLayout.LayoutParams(Math.min(width - dp(40), dp(630)), -2));
+        profiles.setLayoutParams(new FrameLayout.LayoutParams(Math.min(width - dp(58), dp(520)), -2));
         fillRoster(profiles, this::chooseCast, 34);
     }
 
@@ -1262,29 +1320,25 @@ public final class MainActivity extends Activity {
         return -1;
     }
 
-    private android.app.Dialog sheet(LinearLayout content) {
-        android.app.Dialog dialog = new android.app.Dialog(this);
+    private Dialog createPopup(LinearLayout content) {
+        Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackground(look.panel(24));
         scroll.addView(content);
         dialog.setContentView(scroll);
-        android.view.Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
-            window.setGravity(android.view.Gravity.BOTTOM);
-            window.setDimAmount(.26f);
-        }
-        dialog.show();
-        if (window != null) window.setLayout(Math.min(dp(550), getResources().getDisplayMetrics().widthPixels), -2);
-        look.reveal(scroll);
+        return dialog;
+    }
+
+    private Dialog popup(LinearLayout content) {
+        Dialog dialog = createPopup(content);
+        look.showPopup(dialog);
         return dialog;
     }
 
     private void showCast() {
         LinearLayout content = column();
         content.setPadding(dp(14), dp(12), dp(14), dp(15));
-        android.app.Dialog dialog = sheet(content);
+        android.app.Dialog dialog = popup(content);
         buildCast(content, dialog);
     }
 
@@ -1460,7 +1514,6 @@ public final class MainActivity extends Activity {
     }
 
     private void setChoices(Spinner spinner, String[] labels) {
-        look.dropdown(spinner);
         spinner.setAdapter(look.options(java.util.Arrays.stream(labels).map(this::tr).toArray(String[]::new), true));
     }
 

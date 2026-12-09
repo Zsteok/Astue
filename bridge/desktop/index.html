@@ -51,8 +51,7 @@
     </div>
     <form id="send" class="composer">
       <label class="sr-only" for="prompt">输入消息</label>
-      <textarea id="prompt" rows="2" placeholder="输入消息，或使用 / 调用能力、@ 引用文件" required maxlength="12000"></textarea>
-      <div id="suggestions" class="suggestions" aria-label="输入建议"></div>
+      <textarea id="prompt" rows="2" placeholder="输入消息，或使用 / 调用能力、@ 引用文件" aria-controls="suggestions" required maxlength="12000"></textarea>
       <div class="composer-bar"><div class="composer-shortcuts"><button type="button" id="slash" class="key-button" title="查找命令" aria-label="查找命令">/</button><button type="button" id="mention" class="key-button" title="引用文件" aria-label="引用文件">@</button><span id="skill-selection"></span></div><div class="composer-actions"><span id="composer-hint">Ctrl + Enter 发送</span><button type="submit" id="sendButton" class="send-button" aria-label="发送"><svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></button></div></div>
     </form>
   </section>
@@ -86,27 +85,29 @@
   <section id="workspace-view" class="view workspace-view" aria-labelledby="view-title" hidden><div id="workspace"></div></section>
 </main>
 <aside id="inspector" class="inspector glass" aria-label="运行面板">
-  <header class="inspector-header"><div><span class="context-label">当前会话</span><h2>运行面板</h2></div><button id="refresh" class="icon-button" aria-label="刷新可用模型和用量" title="刷新"><svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg></button></header>
+  <header class="inspector-header"><div><span class="context-label">当前会话</span><h2 id="inspector-title">运行面板</h2></div><div class="header-right"><button id="refresh" class="icon-button" aria-label="刷新可用模型和用量" title="刷新"><svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg></button><button type="button" class="icon-button close-dialog" id="inspector-close" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div></header>
   <section class="inspector-group"><div class="group-heading"><h3>当前角色</h3><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg></div><div id="profiles" class="profiles" aria-label="模型角色"></div><button type="button" id="model-sheet" class="quiet-button">查看全部角色与推理档位</button><div class="select-grid"><label>后端模型<select id="models"><option value="">后端默认</option></select></label><label>推理强度<select id="effort"><option value="">默认</option></select></label></div></section>
   <section class="inspector-group"><div class="group-heading"><h3>额度与上下文</h3><svg class="icon" aria-hidden="true"><use href="#i-pulse"></use></svg></div><div id="usage" class="usage"><p class="muted">连接后查看可用数据。</p></div></section>
   <div class="privacy"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg><div><strong id="privacy-title">由你选择运行方式</strong><small id="privacy-text">额度来自已连接的后端。</small></div></div>
 </aside>
 </div>
 </div>
-<dialog id="connection-dialog" class="modal glass">
+<div id="suggestions" class="suggestions" role="region" aria-label="输入建议"></div>
+<dialog id="inspector-dialog" class="modal glass" aria-labelledby="inspector-title"></dialog>
+<dialog id="connection-dialog" class="modal glass" aria-labelledby="connection-title">
   <div class="dialog-heading"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg></span><button type="button" class="icon-button close-dialog" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
-  <h2>连接 Astue</h2><p>输入这台电脑的 Astue 桥接令牌。</p>
+  <h2 id="connection-title">连接 Astue</h2><p>输入这台电脑的 Astue 桥接令牌。</p>
   <form id="connect"><label for="token">桥接令牌</label><input id="token" type="password" autocomplete="off" required><p id="connect-error" role="alert" hidden></p><button class="button primary wide">连接工作区</button></form>
 </dialog>
-<dialog id="device-dialog" class="modal glass"><div class="dialog-heading"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mobile"></use></svg></span><button type="button" class="icon-button close-dialog" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div><h2>连接手机</h2><ol><li>在 Android 打开 Astue，选择「电脑桌面桥」。</li><li>输入桥接主机在私有网络上的 HTTPS 地址。</li><li>输入同一个桥接令牌，打开当前会话。</li></ol></dialog>
-<dialog id="role-dialog" class="modal glass role-dialog">
-  <div class="dialog-heading"><h2>角色与模型</h2><button type="button" class="icon-button close-dialog" aria-label="关闭">×</button></div>
+<dialog id="device-dialog" class="modal glass" aria-labelledby="device-title"><div class="dialog-heading"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mobile"></use></svg></span><button type="button" class="icon-button close-dialog" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div><h2 id="device-title">连接手机</h2><ol><li>在 Android 打开 Astue，选择「电脑桌面桥」。</li><li>输入桥接主机在私有网络上的 HTTPS 地址。</li><li>输入同一个桥接令牌，打开当前会话。</li></ol></dialog>
+<dialog id="role-dialog" class="modal glass role-dialog" aria-labelledby="role-title">
+  <div class="dialog-heading"><h2 id="role-title">角色与模型</h2><button type="button" class="icon-button close-dialog" aria-label="关闭">×</button></div>
   <div id="role-detail" class="role-detail"></div>
   <div id="sheet-roster" class="sheet-roster" aria-label="角色队列"></div>
   <div id="sheet-efforts" class="sheet-efforts" aria-label="推理强度"></div>
 </dialog>
-<dialog id="appearance-dialog" class="modal glass">
-  <div class="dialog-heading"><h2>外观</h2><button type="button" class="icon-button close-dialog" aria-label="关闭">×</button></div>
+<dialog id="appearance-dialog" class="modal glass" aria-labelledby="appearance-title">
+  <div class="dialog-heading"><h2 id="appearance-title">外观</h2><button type="button" class="icon-button close-dialog" aria-label="关闭">×</button></div>
   <fieldset><legend>显示模式</legend><div class="appearance-choices">
     <button type="button" data-mode-choice="light">白天</button><button type="button" data-mode-choice="dark">黑夜</button><button type="button" data-mode-choice="system">跟随系统</button>
   </div></fieldset>
@@ -117,6 +118,10 @@
     <button type="button" data-glass-choice="clear">通透</button><button type="button" data-glass-choice="frost">柔雾</button>
   </div></fieldset>
   <fieldset><legend><label for="ui-language">语言</label></legend><select id="ui-language" class="language-choice"><option value="system">跟随系统语言</option></select></fieldset>
+</dialog>
+<dialog id="choice-dialog" class="modal glass" aria-labelledby="choice-title">
+  <div class="dialog-heading"><h2 id="choice-title">请选择</h2><button type="button" class="icon-button close-dialog" aria-label="关闭">×</button></div>
+  <div id="choice-options" class="choice-options"></div>
 </dialog>
 </body>
 </html>

@@ -6,7 +6,6 @@ import android.content.Intent;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.text.InputType;
-import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -166,7 +165,7 @@ final class SshTerminal {
                 .setPositiveButton("断开", null).create();
         terminal.setOnDismissListener(event -> close());
         look.show(terminal);
-        terminal.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
+        terminal.getWindow().setLayout(terminal.getWindow().getAttributes().width,
                 (int) (activity.getResources().getDisplayMetrics().heightPixels * .79));
     }
 

@@ -143,9 +143,9 @@ public final class MainActivity extends Activity {
         runtimePopup = createPopup(runtime);
         LinearLayout runtimeHeading = row(runtime);
         runtimeHeading.setGravity(Gravity.CENTER_VERTICAL);
-        TextView heading = label(runtimeHeading, "运行面板", 23);
-        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        heading.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        TextView runtimeTitle = label(runtimeHeading, "运行面板", 23);
+        runtimeTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        runtimeTitle.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
         button(runtimeHeading, "关闭", runtimePopup::dismiss);
 
         profiles = new HorizontalScrollViewBuilder().add(runtime);

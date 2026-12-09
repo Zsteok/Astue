@@ -15,13 +15,14 @@ import android.os.Build;
 final class ScrollEdgeEffect {
     interface Content { void draw(Canvas canvas); }
 
-    private final int depth;
+    private final int topDepth, bottomDepth;
     private final EdgeBlur optics;
     private final Content content;
 
     ScrollEdgeEffect(AstueLook look, int surface, Content content) {
-        depth = look.dp(36);
-        optics = Build.VERSION.SDK_INT >= 31 ? new EdgeBlur(look.dp(4), surface) : null;
+        topDepth = look.dp(48);
+        bottomDepth = look.dp(36);
+        optics = Build.VERSION.SDK_INT >= 31 ? new EdgeBlur(look.dp(5), look.dp(4), surface) : null;
         this.content = content;
     }
 
@@ -31,11 +32,13 @@ final class ScrollEdgeEffect {
 
     void draw(Canvas canvas, int left, int top, int right, int bottom, int above, int below) {
         if (requiresNativeFade(canvas)) return;
-        int height = Math.min(depth, (bottom - top) / 4);
+        int available = (bottom - top) / 4;
+        int topHeight = Math.min(topDepth, available);
+        int bottomHeight = Math.min(bottomDepth, available);
         int width = right - left;
-        if (height < 2 || width < 2) return;
-        drawEdge(canvas, optics.top, left, top, width, height, amount(above, height));
-        drawEdge(canvas, optics.bottom, left, bottom - height, width, height, amount(below, height));
+        if (available < 2 || width < 2) return;
+        drawEdge(canvas, optics.top, left, top, width, topHeight, amount(above, topHeight));
+        drawEdge(canvas, optics.bottom, left, bottom - bottomHeight, width, bottomHeight, amount(below, bottomHeight));
     }
 
     private static float amount(int distance, int depth) {
@@ -58,10 +61,9 @@ final class ScrollEdgeEffect {
     private static final class EdgeBlur {
         private final Strip top, bottom;
 
-        EdgeBlur(int radius, int surface) {
-            RenderEffect blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP);
-            top = new Strip(blur, radius * 2, surface, true);
-            bottom = new Strip(blur, radius * 2, surface, false);
+        EdgeBlur(int topRadius, int bottomRadius, int surface) {
+            top = new Strip(topRadius, surface, true);
+            bottom = new Strip(bottomRadius, surface, false);
         }
     }
 
@@ -73,11 +75,11 @@ final class ScrollEdgeEffect {
         private final boolean topEdge;
         private int width, height;
 
-        Strip(RenderEffect blur, int inset, int surface, boolean topEdge) {
-            this.inset = inset;
+        Strip(int radius, int surface, boolean topEdge) {
+            inset = radius * 2;
             this.surface = surface & 0x00ffffff;
             this.topEdge = topEdge;
-            node.setRenderEffect(blur);
+            node.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
             mask.setBlendMode(BlendMode.DST_IN);
         }
 
@@ -88,11 +90,17 @@ final class ScrollEdgeEffect {
                 node.setPosition(-inset, -inset, width + inset, height + inset);
                 int outside = topEdge ? 0 : height, inside = topEdge ? height : 0;
                 veil.setShader(new LinearGradient(0, outside, 0, inside,
-                        new int[]{surface | 0xe9000000, surface | 0x78000000, surface},
-                        new float[]{0f, .30f, 1f}, Shader.TileMode.CLAMP));
+                        topEdge
+                                ? new int[]{surface | 0xfd000000, surface | 0xe7000000, surface | 0x99000000,
+                                surface | 0x43000000, surface | 0x11000000, surface}
+                                : new int[]{surface | 0xe9000000, surface | 0x78000000, surface},
+                        topEdge ? new float[]{0f, .15f, .38f, .62f, .84f, 1f}
+                                : new float[]{0f, .30f, 1f}, Shader.TileMode.CLAMP));
                 mask.setShader(new LinearGradient(0, outside, 0, inside,
-                        new int[]{0x32ffffff, 0xa6ffffff, 0x00ffffff},
-                        new float[]{0f, .25f, 1f}, Shader.TileMode.CLAMP));
+                        topEdge ? new int[]{0x26ffffff, 0xa4ffffff, 0x75ffffff, 0x24ffffff, 0x00ffffff}
+                                : new int[]{0x32ffffff, 0xa6ffffff, 0x00ffffff},
+                        topEdge ? new float[]{0f, .28f, .50f, .76f, 1f}
+                                : new float[]{0f, .25f, 1f}, Shader.TileMode.CLAMP));
             }
             RecordingCanvas recording = node.beginRecording(width + 2 * inset, height + 2 * inset);
             recording.translate(inset - left, inset - top);

@@ -274,11 +274,12 @@
 .stage > #inspector #inspector-close { display:none; }
 [data-scroll-edges] {
   --edge-depth:35px;
+  --top-edge-depth:48px;
   --edge-color:var(--surface);
-  scroll-padding-block:var(--edge-depth);
+  scroll-padding-block:var(--top-edge-depth) var(--edge-depth);
 }
 .modal[data-scroll-edges],.suggestions[data-scroll-edges] { --edge-color:var(--surface-solid); }
-.suggestions[data-scroll-edges] { --edge-depth:24px; }
+.suggestions[data-scroll-edges] { --edge-depth:24px;--top-edge-depth:30px; }
 .scroll-fade {
   display:block;
   position:sticky;
@@ -302,7 +303,19 @@
   --edge-angle:to bottom;
   top:0;
 }
-.scroll-fade-top::after { top:calc(-1 * var(--edge-pad-top,0px));opacity:var(--edge-above,0); }
+.scroll-fade-top::after {
+  top:calc(-1 * var(--edge-pad-top,0px));
+  height:var(--top-edge-depth);
+  opacity:var(--edge-above,0);
+  background:linear-gradient(to bottom,var(--edge-color) 0%,
+    color-mix(in srgb,var(--edge-color) 95%,transparent) 12%,
+    color-mix(in srgb,var(--edge-color) 71%,transparent) 33%,
+    color-mix(in srgb,var(--edge-color) 37%,transparent) 58%,
+    color-mix(in srgb,var(--edge-color) 10%,transparent) 83%,transparent 100%);
+  mask-image:linear-gradient(to bottom,#000 0%,#000 16%,#000e 36%,#000a 58%,#0003 83%,transparent 100%);
+  -webkit-backdrop-filter:blur(6px) saturate(.96);
+  backdrop-filter:blur(6px) saturate(.96);
+}
 .scroll-fade-bottom {
   --edge-angle:to top;
   bottom:0;
@@ -315,7 +328,10 @@
 @media(max-width:600px) {
   .modal { padding:15px; }
   .modal .dialog-heading h2 { font-size:clamp(20px,5.5vw,25px); }
-  :is(.chat-scroll,.workspace-view,.overview-view)[data-scroll-edges] { --edge-depth:42px; }
+  :is(.chat-scroll,.workspace-view,.overview-view)[data-scroll-edges] {
+    --edge-depth:42px;
+    --top-edge-depth:56px;
+  }
   :is(.workspace-view,.overview-view) > .scroll-fade-bottom {
     --edge-color:color-mix(in srgb,var(--page) 58%,var(--surface));
   }

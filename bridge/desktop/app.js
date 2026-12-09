@@ -555,11 +555,6 @@ placeInspector();
 wideScreen.addEventListener("change", placeInspector);
 inspectorPopup.addEventListener("close", () => { if (!wideScreen.matches && !inspectorPopup.open) inspector(false); });
 byId("toggle-inspector").onclick = () => inspector(desktopMaterial.dataset.inspector !== "open");
-const scrollLayer = byId("chat-scroll");
-scrollLayer.addEventListener("scroll", () => {
-  document.querySelector(".surface-header").dataset.scrolled = scrollLayer.scrollTop > 4;
-}, { passive: true });
-
 const scrollAreas = document.querySelectorAll(".chat-scroll,.workspace-view,.overview-view,#inspector,.modal,.suggestions");
 const pendingScrollEdges = new Set();
 let scrollEdgeFrame = 0;

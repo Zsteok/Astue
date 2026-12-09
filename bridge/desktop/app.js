@@ -31,6 +31,7 @@ let viewGeneration = 0;
 let diffTimer = 0;
 let pollGeneration = 0;
 let previewUrl = "";
+let previewMedia = null;
 let profileSignature = "";
 let activeRole = "neon";
 let artifactCount;
@@ -436,9 +437,12 @@ function applyAppearance() {
   desktopMaterial.dataset.glass = settings.glass;
   desktopMaterial.dataset.color = settings.mode === "system" ? (darkPreference.matches ? "dark" : "light") : settings.mode;
   for (const type of ["mode", "theme", "glass"]) {
-    for (const option of document.querySelectorAll("[data-" + type + "-choice]")) {
-      option.setAttribute("aria-pressed", option.dataset[type + "Choice"] === settings[type]);
-    }
+    const options = [...document.querySelectorAll("[data-" + type + "-choice]")];
+    const group = options[0].parentElement;
+    const selected = options.findIndex((option) => option.dataset[type + "Choice"] === settings[type]);
+    group.style.setProperty("--choice-count", options.length);
+    group.style.setProperty("--choice-index", selected);
+    options.forEach((option, index) => option.setAttribute("aria-pressed", index === selected));
   }
 }
 for (const type of ["mode", "theme", "glass"]) {
@@ -467,6 +471,18 @@ document.addEventListener("keydown", (event) => {
 const scrollLayer = byId("chat-scroll");
 scrollLayer.addEventListener("scroll", () => {
   document.querySelector(".surface-header").dataset.scrolled = scrollLayer.scrollTop > 4;
+}, { passive: true });
+document.addEventListener("pointerdown", (event) => {
+  if (!event.isPrimary || event.button !== 0 || reduceMotion.matches) return;
+  const target = event.target.closest("button:not(.nav-item,:disabled),a.button,a.brand,summary");
+  if (!target) return;
+  const rect = target.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+  const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+  target.style.setProperty("--touch-x", Math.round(x * 100) + "%");
+  target.style.setProperty("--touch-y", Math.round(y * 100) + "%");
+  target.style.setProperty("--touch-bend", ((.5 - x) * 3).toFixed(2) + "deg");
 }, { passive: true });
 for (const layer of [document.querySelector(".mast"), byId("send")]) {
   let frame = 0;
@@ -597,6 +613,8 @@ void monitor();
 function showPanel(body) { byId("workspace").replaceChildren(...body); }
 function empty(text) { return node("div", t(text), "weather-empty"); }
 function clearPreview() {
+  previewMedia?.pause();
+  previewMedia = null;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = "";
 }
@@ -881,7 +899,116 @@ function renderFiles(name, paths) {
 }
 const mediaTypes = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp",
   mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", mp4: "video/mp4", webm: "video/webm" };
+function mediaTime(seconds) {
+  const total = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
+  const minutes = Math.floor(total / 60);
+  const remainder = String(total % 60).padStart(2, "0");
+  if (minutes < 60) return `${minutes}:${remainder}`;
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}:${remainder}`;
+}
+
+function mediaPlayer(category, source, file) {
+  const frame = node("div", "", "glass-player");
+  const media = node(category, "", "file-preview");
+  media.src = source;
+  media.preload = "metadata";
+  media.setAttribute("aria-label", file);
+  if (category === "video") media.playsInline = true;
+  previewMedia = media;
+
+  const controls = node("div", "", "player-controls");
+  const timing = node("div", "", "player-timing");
+  const value = node("output", "0:00 / 0:00");
+  const timeline = node("input");
+  timeline.type = "range";
+  timeline.min = "0";
+  timeline.max = "1";
+  timeline.step = "0.1";
+  timeline.value = "0";
+  timeline.disabled = true;
+  timeline.setAttribute("aria-label", t("播放进度"));
+  timeline.oninput = () => { media.currentTime = Number(timeline.value); };
+  timing.append(timeline, value);
+
+  const actions = node("div", "", "player-actions");
+  const play = button("播放", "", async () => {
+    if (media.paused) {
+      try { await media.play(); } catch { if (media.isConnected) report(t("无法播放此文件")); }
+    } else media.pause();
+  }, "button primary");
+  const mute = button("静音", "", () => { media.muted = !media.muted; }, "quiet-button");
+  const back = button("−10 s", "", () => { media.currentTime = Math.max(0, media.currentTime - 10); }, "quiet-button");
+  const forward = button("+10 s", "", () => { media.currentTime = Math.min(media.duration, media.currentTime + 10); }, "quiet-button");
+  back.setAttribute("aria-label", t("后退 10 秒"));
+  forward.setAttribute("aria-label", t("前进 10 秒"));
+  const rate = node("select");
+  rate.setAttribute("aria-label", t("播放速度"));
+  for (const speed of [.5, .75, 1, 1.25, 1.5, 2]) rate.append(new Option(speed + "×", speed, false, speed === 1));
+  rate.onchange = () => { media.playbackRate = Number(rate.value); };
+  actions.append(play, back, forward, mute, rate);
+  const volume = node("input");
+  volume.type = "range";
+  volume.min = "0";
+  volume.max = "1";
+  volume.step = ".05";
+  volume.value = "1";
+  volume.className = "player-volume";
+  volume.setAttribute("aria-label", t("音量"));
+  volume.oninput = () => { media.volume = Number(volume.value); media.muted = false; };
+  actions.append(volume);
+  if (category === "video" && (frame.requestFullscreen || media.webkitEnterFullscreen)) {
+    const full = button("全屏", "", async () => {
+      try {
+        if (document.fullscreenElement === frame) await document.exitFullscreen();
+        else if (frame.requestFullscreen) await frame.requestFullscreen();
+        else media.webkitEnterFullscreen();
+      } catch { report(t("无法全屏播放")); }
+    }, "quiet-button");
+    frame.addEventListener("fullscreenchange", () => {
+      full.textContent = t(document.fullscreenElement === frame ? "退出全屏" : "全屏");
+    });
+    actions.append(full);
+  }
+  if (category === "video" && document.pictureInPictureEnabled && media.requestPictureInPicture) {
+    const picture = button("画中画", "", async () => {
+      try {
+        if (document.pictureInPictureElement === media) await document.exitPictureInPicture();
+        else await media.requestPictureInPicture();
+      } catch { report(t("无法打开画中画")); }
+    }, "quiet-button");
+    actions.append(picture);
+  }
+  function updateTime() {
+    const seekable = Number.isFinite(media.duration) && media.duration > 0;
+    timeline.disabled = back.disabled = forward.disabled = !seekable;
+    timeline.max = seekable ? media.duration : 1;
+    timeline.value = media.currentTime;
+    timeline.style.setProperty("--progress", (seekable ? 100 * media.currentTime / media.duration : 0) + "%");
+    value.textContent = `${mediaTime(media.currentTime)} / ${mediaTime(media.duration)}`;
+    timeline.setAttribute("aria-valuetext", value.textContent);
+  }
+  for (const event of ["loadedmetadata","durationchange","timeupdate","emptied"]) media.addEventListener(event, updateTime);
+  for (const event of ["play","pause","ended"]) media.addEventListener(event, () => {
+    play.textContent = t(media.paused ? "播放" : "暂停");
+  });
+  media.addEventListener("error", () => {
+    if (media.isConnected) report(t("无法播放此文件"));
+    play.disabled = true;
+  });
+  media.addEventListener("volumechange", () => {
+    mute.setAttribute("aria-pressed", String(media.muted));
+    mute.textContent = t(media.muted ? "取消静音" : "静音");
+    volume.value = media.volume;
+    volume.style.setProperty("--progress", (media.muted ? 0 : media.volume * 100) + "%");
+  });
+  updateTime();
+  controls.append(timing, actions);
+  frame.append(media, controls);
+  return frame;
+}
+
 async function openFile(name, file) {
+  clearPreview();
   const turn = ++viewGeneration;
   const endpoint = (name === "files" ? "file" : "artifact") + "?path=" + encodeURIComponent(file);
   showPanel([empty("读取 " + file + "…")]);
@@ -900,19 +1027,19 @@ async function openFile(name, file) {
       const type = mediaTypes[extension];
       const blob = await response.blob();
       if (turn !== viewGeneration) return;
-      clearPreview();
       previewUrl = URL.createObjectURL(type ? new Blob([blob], { type }) : blob);
-      const download = node("a", "保存文件", "button");
+      const download = node("a", t("保存文件"), "button");
       download.href = previewUrl;
       download.download = file;
       head.append(download);
       if (type) {
         const category = type.split("/")[0];
-        const preview = node(category === "image" ? "img" : category, "", "file-preview");
-        preview.src = previewUrl;
-        if (category === "image") preview.alt = file;
-        else { preview.controls = true; preview.preload = "metadata"; }
-        box.append(preview);
+        if (category === "image") {
+          const preview = node("img", "", "file-preview");
+          preview.src = previewUrl;
+          preview.alt = file;
+          box.append(preview);
+        } else box.append(mediaPlayer(category, previewUrl, file));
       } else if (["md", "txt"].includes(extension)) {
         box.append(node("pre", (await blob.text()).slice(0, 180000), "mono"));
       } else box.append(node("p", "保存后可用系统应用打开。", "muted"));

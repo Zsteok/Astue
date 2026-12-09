@@ -30,6 +30,7 @@ import java.util.concurrent.ExecutorService;
 final class SshTerminal {
     static final int PICK_KEY = 83;
     private final Activity activity;
+    private final AstueLook look;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final ExecutorService writes = Executors.newSingleThreadExecutor();
     private volatile Session session;
@@ -43,7 +44,10 @@ final class SshTerminal {
     private ScrollView scroll;
     private Uri identity;
 
-    SshTerminal(Activity activity) { this.activity = activity; }
+    SshTerminal(Activity activity, AstueLook look) {
+        this.activity = activity;
+        this.look = look;
+    }
 
     void chooseKey(Uri uri) {
         identity = uri;
@@ -86,7 +90,7 @@ final class SshTerminal {
             io.execute(() -> connect(host, targetPort, account, key, secret));
         }));
         login.setOnCancelListener(event -> close());
-        login.show();
+        look.show(login);
     }
 
     private void connect(String host, int port, String account, String pinned, char[] secret) {
@@ -147,6 +151,7 @@ final class SshTerminal {
         display = new TextView(activity);
         display.setTextIsSelectable(true);
         display.setTypeface(Typeface.MONOSPACE);
+        display.setTextColor(look.front);
         display.setText("正在验证主机并连接…");
         scroll.addView(display);
         view.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -160,7 +165,7 @@ final class SshTerminal {
         terminal = new AlertDialog.Builder(activity).setTitle(host + ":" + port).setView(view)
                 .setPositiveButton("断开", null).create();
         terminal.setOnDismissListener(event -> close());
-        terminal.show();
+        look.show(terminal);
         terminal.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
                 (int) (activity.getResources().getDisplayMetrics().heightPixels * .79));
     }
@@ -205,6 +210,7 @@ final class SshTerminal {
     private EditText field(LinearLayout form, String hint) {
         EditText input = new EditText(activity);
         input.setHint(hint);
+        look.field(input);
         form.addView(input);
         return input;
     }
@@ -213,6 +219,8 @@ final class SshTerminal {
         Button button = new Button(activity);
         button.setAllCaps(false);
         button.setText(label);
+        button.setTextColor(look.front);
+        look.interactive(button, look.glass, 16);
         button.setOnClickListener(view -> action.run());
         line.addView(button);
         return button;

@@ -16,7 +16,6 @@ import android.text.method.ScrollingMovementMethod;
 import android.view.ViewGroup;
 import android.view.View;
 import android.view.Gravity;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
@@ -143,10 +142,10 @@ public final class MainActivity extends Activity {
         profiles = new HorizontalScrollViewBuilder().add(runtime);
         refreshProfiles();
         LinearLayout options = row(runtime);
-        model = new Spinner(this);
-        effort = new Spinner(this);
-        options.addView(model, new LinearLayout.LayoutParams(0, dp(39), 3));
-        options.addView(effort, new LinearLayout.LayoutParams(0, dp(39), 2));
+        model = new Spinner(this, Spinner.MODE_DROPDOWN);
+        effort = new Spinner(this, Spinner.MODE_DROPDOWN);
+        options.addView(model, new LinearLayout.LayoutParams(0, dp(44), 3));
+        options.addView(effort, new LinearLayout.LayoutParams(0, dp(44), 2));
         setChoices(model, new String[]{"后端默认"});
         setChoices(effort, new String[]{"默认推理"});
         model.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -165,7 +164,7 @@ public final class MainActivity extends Activity {
         button(runtimeTools, "外观", this::appearance);
         button(runtimeTools, "SSH 终端", () -> {
             if (terminal != null) terminal.close();
-            terminal = new SshTerminal(this);
+            terminal = new SshTerminal(this, look);
             terminal.open();
         });
 
@@ -323,7 +322,7 @@ public final class MainActivity extends Activity {
                 Math.max(0, java.util.Arrays.asList(UiStrings.CODES).indexOf(languageChoice)));
         ScrollView scroll = new ScrollView(this);
         scroll.addView(settings);
-        new AlertDialog.Builder(this).setTitle(tr("外观")).setView(scroll)
+        look.show(new AlertDialog.Builder(this).setTitle(tr("外观")).setView(scroll)
                 .setPositiveButton(tr("应用"), (dialog, which) -> {
                     String newMode = modes[display.getSelectedItemPosition()];
                     String newLanguage = UiStrings.CODES[language.getSelectedItemPosition()];
@@ -334,12 +333,12 @@ public final class MainActivity extends Activity {
                     preferences.edit().putString("display-mode", newMode).putString("language", newLanguage)
                             .putBoolean("mint", newMint).putBoolean("frosted", newFrosted).apply();
                     recreate();
-                }).setNegativeButton(tr("取消"), null).show();
+                }).setNegativeButton(tr("取消"), null));
     }
 
     private Spinner preference(LinearLayout form, String title, String[] choices, int selected) {
         label(form, title, 13);
-        Spinner spinner = new Spinner(this);
+        Spinner spinner = new Spinner(this, Spinner.MODE_DROPDOWN);
         spinner.setContentDescription(tr(title));
         setChoices(spinner, choices);
         spinner.setSelection(selected);
@@ -348,14 +347,14 @@ public final class MainActivity extends Activity {
     }
 
     private void primary(Button target) {
-        target.setTextColor(look.onPrimary);
-        look.interactive(target, look.primary, 13);
+        target.setTextColor(look.primary);
+        look.interactive(target, look.primary, 18);
     }
 
     private void connectDialog() {
         LinearLayout settings = column();
         settings.setPadding(dp(16), 0, dp(16), 0);
-        mode = new Spinner(this);
+        mode = new Spinner(this, Spinner.MODE_DROPDOWN);
         setChoices(mode, new String[]{"电脑桌面桥 · HTTPS", "本机 PRoot · 回环", "SSH 转发 · 回环"});
         settings.addView(mode);
         address = input("https://电脑.tailnet.ts.net");
@@ -391,7 +390,7 @@ public final class MainActivity extends Activity {
                 request("files", null, result -> fileIndex = array(result, "files"));
             } catch (Exception error) { token.setError(error.getMessage()); }
         }));
-        dialog.show();
+        look.show(dialog);
     }
 
     private void monitor() {
@@ -868,7 +867,6 @@ public final class MainActivity extends Activity {
             if (list.length() == 0) { viewer("产物", "当前没有可用产物。"); return; }
             LinearLayout content = column();
             content.setPadding(dp(12), dp(9), dp(12), dp(11));
-            content.setBackground(look.raised());
             content.setFocusableInTouchMode(true);
             label(content, tr("交付产物") + " · " + list.length(), 22).setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             Map<String, ArrayList<String>> categories = new LinkedHashMap<>();
@@ -943,8 +941,8 @@ public final class MainActivity extends Activity {
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
         image.setContentDescription(file);
         content.addView(image, new LinearLayout.LayoutParams(-1, -2));
-        AlertDialog preview = new AlertDialog.Builder(this).setTitle(file).setView(content)
-                .setNegativeButton(tr("关闭"), null).setPositiveButton(tr("保存"), (dialog, button) -> save(file)).show();
+        AlertDialog preview = look.show(new AlertDialog.Builder(this).setTitle(file).setView(content)
+                .setNegativeButton(tr("关闭"), null).setPositiveButton(tr("保存"), (dialog, button) -> save(file)));
         preview.setOnDismissListener(dialog -> image.setImageDrawable(null));
         requests.execute(() -> {
             java.io.File temporary = null;
@@ -992,7 +990,7 @@ public final class MainActivity extends Activity {
         String[] entries = children.toArray(new String[0]);
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
                 .setTitle(prefix.isEmpty() ? "工作区" : prefix)
-                .setItems(entries, (view, index) -> {
+                .setAdapter(look.options(entries, false), (view, index) -> {
                     String child = prefix + entries[index];
                     if (child.endsWith("/")) tree(paths, child);
                     else request("file?path=" + Uri.encode(child), null, result -> {
@@ -1003,7 +1001,7 @@ public final class MainActivity extends Activity {
                 }).setNegativeButton(tr("关闭"), null);
         if (!prefix.isEmpty()) dialog.setNeutralButton("上一级", (view, which) ->
                 tree(paths, prefix.substring(0, prefix.lastIndexOf('/', prefix.length() - 2) + 1)));
-        dialog.show();
+        look.show(dialog);
     }
 
     private void save(String name) {
@@ -1043,9 +1041,9 @@ public final class MainActivity extends Activity {
             try (OutputStream out = getContentResolver().openOutputStream(target)) {
                 if (out == null) throw new IllegalStateException("无法写入所选位置");
                 peer.download(file, out);
-                ui.post(() -> new AlertDialog.Builder(this).setTitle(tr("产物已保存")).setMessage(file)
+                ui.post(() -> look.show(new AlertDialog.Builder(this).setTitle(tr("产物已保存")).setMessage(file)
                         .setPositiveButton(tr("用系统打开"), (dialog, which) -> openArtifact(target, file))
-                        .setNegativeButton(tr("关闭"), null).show());
+                        .setNegativeButton(tr("关闭"), null)));
             } catch (Exception error) { ui.post(() -> showError(error.getMessage())); }
         });
     }
@@ -1066,7 +1064,7 @@ public final class MainActivity extends Activity {
                 image.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
                 image.setImageDrawable(drawable);
                 image.setAdjustViewBounds(true);
-                new AlertDialog.Builder(this).setTitle(file).setView(image).setPositiveButton(tr("关闭"), null).show();
+                look.show(new AlertDialog.Builder(this).setTitle(file).setView(image).setPositiveButton(tr("关闭"), null));
                 return;
             } catch (Exception ignored) { /* Ask the installed image viewer instead. */ }
         }
@@ -1075,6 +1073,7 @@ public final class MainActivity extends Activity {
                 android.media.MediaPlayer audio = new android.media.MediaPlayer();
                 LinearLayout controls = column();
                 android.widget.SeekBar position = new android.widget.SeekBar(this);
+                look.slider(position);
                 controls.addView(position);
                 LinearLayout actions = row(controls);
                 button(actions, "−10 秒", () -> audio.seekTo(Math.max(0, audio.getCurrentPosition() - 10000)));
@@ -1102,7 +1101,7 @@ public final class MainActivity extends Activity {
                 } catch (Exception error) { audio.release(); throw error; }
                 position.setMax(audio.getDuration());
                 player.setOnDismissListener(dialog -> { ui.removeCallbacks(progress); audio.release(); });
-                player.show();
+                look.show(player);
                 audio.start();
                 ui.post(progress);
                 return;
@@ -1143,8 +1142,8 @@ public final class MainActivity extends Activity {
         }
         ScrollView scroll = new ScrollView(this);
         scroll.addView(dashboard);
-        new AlertDialog.Builder(this).setTitle(tr("额度与上下文")).setView(scroll)
-                .setPositiveButton(tr("完成"), null).show();
+        look.show(new AlertDialog.Builder(this).setTitle(tr("额度与上下文")).setView(scroll)
+                .setPositiveButton(tr("完成"), null));
     }
 
     private void quotaLine(LinearLayout dashboard, JSONObject pool) {
@@ -1233,6 +1232,7 @@ public final class MainActivity extends Activity {
             profile.setTextSize(11);
             profile.setPadding(dp(2), dp(4), dp(2), dp(4));
             profile.setContentDescription(Cast.AI_NAMES[i] + (i == activeRole ? "，已选" : ""));
+            profile.setSelected(i == activeRole);
             android.graphics.drawable.Drawable art = getDrawable(Cast.ART[i]);
             if (art != null) {
                 art.setBounds(0, 0, dp(size), dp(size));
@@ -1266,22 +1266,24 @@ public final class MainActivity extends Activity {
         android.app.Dialog dialog = new android.app.Dialog(this);
         dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         ScrollView scroll = new ScrollView(this);
+        scroll.setBackground(look.panel(24));
         scroll.addView(content);
         dialog.setContentView(scroll);
         android.view.Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
             window.setGravity(android.view.Gravity.BOTTOM);
+            window.setDimAmount(.26f);
         }
         dialog.show();
         if (window != null) window.setLayout(Math.min(dp(550), getResources().getDisplayMetrics().widthPixels), -2);
+        look.reveal(scroll);
         return dialog;
     }
 
     private void showCast() {
         LinearLayout content = column();
         content.setPadding(dp(14), dp(12), dp(14), dp(15));
-        content.setBackground(look.raised());
         android.app.Dialog dialog = sheet(content);
         buildCast(content, dialog);
     }
@@ -1366,16 +1368,16 @@ public final class MainActivity extends Activity {
             String next = java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(job.optLong("nextAt")));
             labels[i] = job.optString("state") + " · " + next + "\n" + job.optString("text");
         }
-        new AlertDialog.Builder(this).setTitle(tr("定时任务"))
-                .setItems(labels, (dialog, index) -> {
+        look.show(new AlertDialog.Builder(this).setTitle(tr("定时任务"))
+                .setAdapter(look.options(labels, false), (dialog, index) -> {
                     JSONObject job = jobs.optJSONObject(index);
-                    new AlertDialog.Builder(this).setTitle(tr("移除任务？")).setMessage(job.optString("text"))
+                    look.show(new AlertDialog.Builder(this).setTitle(tr("移除任务？")).setMessage(job.optString("text"))
                             .setNegativeButton(tr("取消"), null).setPositiveButton(tr("移除"), (view, button) -> {
                                 try { request("schedule/remove", new JSONObject().put("id", job.optString("id")), this::schedule); }
                                 catch (Exception error) { showError(error.getMessage()); }
-                            }).show();
+                            }));
                 }).setNegativeButton(tr("关闭"), null)
-                .setPositiveButton(tr("添加本地任务"), (view, which) -> addSchedule()).show();
+                .setPositiveButton(tr("添加本地任务"), (view, which) -> addSchedule()));
     }
 
     private void addSchedule() {
@@ -1400,7 +1402,7 @@ public final class MainActivity extends Activity {
                 request("schedule", job, this::schedule);
             } catch (Exception error) { delay.setError("请输入有效分钟数"); }
         }));
-        dialog.show();
+        look.show(dialog);
     }
 
     private void phoneProposal(LinearLayout target, String text) {
@@ -1414,7 +1416,7 @@ public final class MainActivity extends Activity {
             if (!action.equals("wifi_settings") && !action.equals("share_text")) return;
             if (action.equals("share_text") && (value.trim().isEmpty() || value.length() > 1200)) return;
             Button proposal = button(target, action.equals("wifi_settings") ? "打开 Wi-Fi 设置的提议" : "分享文本的提议", () ->
-                    new AlertDialog.Builder(this).setTitle(tr("执行手机动作？"))
+                    look.show(new AlertDialog.Builder(this).setTitle(tr("执行手机动作？"))
                         .setMessage(action.equals("wifi_settings") ? "打开 Android 的 Wi-Fi 设置页。" : value)
                         .setNegativeButton(tr("取消"), null).setPositiveButton(tr("确认"), (view, which) -> {
                             try {
@@ -1425,7 +1427,7 @@ public final class MainActivity extends Activity {
                                     startActivity(Intent.createChooser(share, "分享文本"));
                                 }
                             } catch (Exception error) { showError(error.getMessage()); }
-                        }).show());
+                        })));
             proposal.setContentDescription("仅在你确认后执行");
         } catch (Exception ignored) {}
     }
@@ -1440,7 +1442,7 @@ public final class MainActivity extends Activity {
         view.setMovementMethod(new ScrollingMovementMethod());
         view.setTypeface(Typeface.MONOSPACE);
         view.setText(contents.length() == 0 ? "暂无内容" : contents);
-        new AlertDialog.Builder(this).setTitle(title).setView(view).setPositiveButton(tr("关闭"), null).show();
+        look.show(new AlertDialog.Builder(this).setTitle(title).setView(view).setPositiveButton(tr("关闭"), null));
     }
 
     private void showError(String text) {
@@ -1458,10 +1460,8 @@ public final class MainActivity extends Activity {
     }
 
     private void setChoices(Spinner spinner, String[] labels) {
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item,
-                java.util.Arrays.stream(labels).map(this::tr).toArray(String[]::new));
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinner.setAdapter(adapter);
+        look.dropdown(spinner);
+        spinner.setAdapter(look.options(java.util.Arrays.stream(labels).map(this::tr).toArray(String[]::new), true));
     }
 
     private String tr(String text) { return strings.text(text); }
@@ -1479,7 +1479,7 @@ public final class MainActivity extends Activity {
     }
     private EditText input(String hint) {
         EditText view = new EditText(this); view.setHint(tr(hint)); view.setTextSize(14);
-        view.setTextColor(look.front); view.setHintTextColor(look.secondary); return view;
+        look.field(view); return view;
     }
     private Button button(LinearLayout parent, String label, Runnable action) {
         Button view = new Button(this); view.setText(tr(label)); view.setAllCaps(false);
@@ -1490,7 +1490,7 @@ public final class MainActivity extends Activity {
         view.setMinHeight(dp(38));
         view.setMinimumHeight(dp(38));
         view.setPadding(dp(8), dp(4), dp(8), dp(4));
-        look.interactive(view, look.tile, 12);
+        look.interactive(view, look.tile, 16);
         view.setOnClickListener(v -> action.run());
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
         params.setMargins(dp(2), dp(2), dp(2), dp(2));
@@ -1506,7 +1506,7 @@ public final class MainActivity extends Activity {
         ImageButton view = new ImageButton(this);
         view.setContentDescription(tr(name));
         view.setScaleType(ImageView.ScaleType.CENTER);
-        view.setImageDrawable(icon(mark, strong ? look.onPrimary : look.primary, strong ? 23 : 19));
+        view.setImageDrawable(icon(mark, look.primary, strong ? 23 : 19));
         view.setOnClickListener(ignored -> action.run());
         look.interactive(view, strong ? look.primary : look.glass, 22);
         LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(44), dp(44));

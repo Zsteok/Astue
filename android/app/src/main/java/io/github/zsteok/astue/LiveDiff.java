@@ -69,7 +69,7 @@ final class LiveDiff {
     }
 
     void show(boolean foreground) {
-        dialog.show();
+        look.show(dialog);
         setForeground(foreground);
     }
 

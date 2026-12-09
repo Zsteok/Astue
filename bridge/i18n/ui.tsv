@@ -210,3 +210,18 @@ SSH 转发 · 回环	SSH forwarding · loopback	SSH 轉送 · 回送	SSH 転送 
 本轮差异	Turn diff	本輪差異	今回の差分	Diferencias del turno	Diff du tour	Diff des Durchgangs
 实时查看中	Live updates on	即時更新中	ライブ更新中	Actualizaciones en directo	Mise à jour en direct	Live-Aktualisierung aktiv
 差异读取失败，正在重试	Could not read changes · Retrying	無法讀取變更，正在重試	変更を読み込めません · 再試行中	No se pudieron leer los cambios · Reintentando	Impossible de lire les modifications · Nouvelle tentative	Änderungen konnten nicht gelesen werden · Neuer Versuch
+播放	Play	播放	再生	Reproducir	Lire	Abspielen
+暂停	Pause	暫停	一時停止	Pausar	Pause	Pausieren
+播放进度	Playback position	播放進度	再生位置	Posición de reproducción	Position de lecture	Wiedergabeposition
+后退 10 秒	Back 10 seconds	倒退 10 秒	10 秒戻る	Retroceder 10 segundos	Reculer de 10 secondes	10 Sekunden zurück
+前进 10 秒	Forward 10 seconds	前進 10 秒	10 秒進む	Avanzar 10 segundos	Avancer de 10 secondes	10 Sekunden vor
+播放速度	Playback speed	播放速度	再生速度	Velocidad de reproducción	Vitesse de lecture	Wiedergabegeschwindigkeit
+静音	Mute	靜音	ミュート	Silenciar	Couper le son	Stummschalten
+取消静音	Unmute	取消靜音	ミュート解除	Activar el sonido	Rétablir le son	Ton einschalten
+音量	Volume	音量	音量	Volumen	Volume	Lautstärke
+全屏	Fullscreen	全螢幕	全画面	Pantalla completa	Plein écran	Vollbild
+退出全屏	Exit fullscreen	離開全螢幕	全画面を終了	Salir de pantalla completa	Quitter le plein écran	Vollbild verlassen
+画中画	Picture-in-picture	子母畫面	ピクチャーインピクチャー	Imagen en imagen	Image dans l’image	Bild im Bild
+无法播放此文件	Could not play this file	無法播放此檔案	このファイルを再生できません	No se pudo reproducir el archivo	Impossible de lire ce fichier	Datei konnte nicht abgespielt werden
+无法全屏播放	Could not enter fullscreen	無法全螢幕播放	全画面表示にできません	No se pudo abrir la pantalla completa	Impossible de passer en plein écran	Vollbild konnte nicht geöffnet werden
+无法打开画中画	Could not open picture-in-picture	無法開啟子母畫面	ピクチャーインピクチャーを開けません	No se pudo abrir imagen en imagen	Impossible d’ouvrir l’image dans l’image	Bild im Bild konnte nicht geöffnet werden

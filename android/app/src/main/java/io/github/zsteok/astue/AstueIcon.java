@@ -9,7 +9,7 @@ import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 
 final class AstueIcon extends Drawable {
-    enum Mark { CHAT, FOLDER, DIFF, ARTIFACTS, CLOCK, SEND, TUNE, COPY, LINK, COMMAND, BACK }
+    enum Mark { CHAT, FOLDER, DIFF, ARTIFACTS, CLOCK, SEND, TUNE, COPY, LINK, COMMAND, BACK, DOWN }
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -85,6 +85,7 @@ final class AstueIcon extends Drawable {
                 line(canvas, 12, 15, 17, 15);
             }
             case BACK -> line(canvas, 15, 6, 9, 12, 15, 18);
+            case DOWN -> line(canvas, 6, 9, 12, 15, 18, 9);
         }
         canvas.restore();
     }

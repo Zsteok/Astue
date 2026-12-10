@@ -241,6 +241,7 @@ function acceptState(next) {
   byId("view-state").textContent = t(states[next.status] ?? next.status);
   byId("view-state").hidden = active !== "chat";
   byId("sendButton").disabled = next.status === "running";
+  byId("interrupt").hidden = next.status !== "running";
   byId("welcome").hidden = next.messages.length > 0 || next.cards.length > 0;
   byId("welcome-connect").hidden = true;
   if (!byId("welcome").hidden) byId("welcome").querySelector("p").textContent = t("工作区已连接，可以输入任务或从左侧打开文件与产物。");
@@ -260,6 +261,12 @@ async function perform(path, data) {
   try { acceptState(await api(path, data)); }
   catch (error) { notice(error.message); }
 }
+byId("interrupt").onclick = async () => {
+  const control = byId("interrupt");
+  control.disabled = true;
+  try { await perform("interrupt", {}); }
+  finally { control.disabled = false; }
+};
 async function poll() {
   if (!token) return;
   const generation = pollGeneration;

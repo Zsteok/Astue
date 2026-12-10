@@ -61,6 +61,26 @@ test("live preview explicitly enables the browser reload client", async (t) => {
   assert.equal((await fetch(base + "/api/state")).status, 401);
 });
 
+test("stopping a running task allows the next task to run", async (t) => {
+  const server = await start({ port: 0, token });
+  t.after(() => server.close());
+  const base = "http://127.0.0.1:" + server.address().port;
+  const post = (path, data) => fetch(base + "/api/" + path, {
+    method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(data),
+  });
+  assert.equal((await post("send", { text: "/error" })).status, 200);
+  const stopped = await post("interrupt", {});
+  assert.equal(stopped.status, 200);
+  assert.equal((await stopped.json()).status, "interrupted");
+  await wait(550);
+  const state = await (await fetch(base + "/api/state", { headers: auth })).json();
+  assert.equal(state.status, "interrupted");
+  assert.equal(state.failure, 0);
+  assert.equal((await post("send", { text: "next task" })).status, 200);
+  await wait(550);
+  assert.equal((await (await fetch(base + "/api/state", { headers: auth })).json()).status, "completed");
+});
+
 test("live changes work in a new Git workspace before its first commit", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "astue-new-repo-"));
   execFileSync("git", ["-C", root, "init"], { stdio: "ignore" });

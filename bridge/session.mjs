@@ -22,6 +22,8 @@ export class Session {
   #rpc;
   #pending = new Map();
   #abort;
+  #mockTimer;
+  #interrupting = false;
   #activeTurn;
   #history = [];
   #root;
@@ -248,7 +250,8 @@ export class Session {
         this.record({ id: randomUUID(), type: "agentMessage" },
           "### 示例改动已就绪\n- **审查改动**，对照工作区中的 Git Diff。\n- **打开产物**，查看验收记录或预览角色图片。\n\n看完后，可以在下方处理确认卡片。");
       }
-      setTimeout(() => {
+      this.#mockTimer = setTimeout(() => {
+        this.#mockTimer = null;
         if (text === "/error") { this.fail(new Error("离线演示：执行端任务中断")); return; }
         if (text === "/card" || text === "/tour") {
           this.#pending.set("mock-card", { card: {
@@ -265,7 +268,34 @@ export class Session {
       return;
     }
     this.#abort = new AbortController();
-    void this.local(text, model).catch((error) => this.fail(error)).finally(() => { this.#abort = null; });
+    const controller = this.#abort;
+    void this.local(text, model).catch((error) => {
+      if (controller.signal.aborted) {
+        this.status = "interrupted";
+        this.touch();
+      } else this.fail(error);
+    }).finally(() => { if (this.#abort === controller) this.#abort = null; });
+  }
+
+  async interrupt() {
+    if (this.status !== "running") throw new Error("当前没有运行中的任务");
+    if (this.#interrupting) return;
+    if (this.#rpc) {
+      if (!this.#activeTurn) throw new Error("任务正在启动，请稍后再试");
+      this.#interrupting = true;
+      try { await this.#rpc.request("turn/interrupt", { threadId: this.#thread, turnId: this.#activeTurn }); }
+      finally { this.#interrupting = false; }
+      return;
+    }
+    if (this.mode === "mock") {
+      clearTimeout(this.#mockTimer);
+      this.#mockTimer = null;
+      this.#pending.clear();
+      this.status = "interrupted";
+      this.touch();
+    } else if (this.#abort) {
+      this.#abort.abort();
+    }
   }
 
   async local(text, model) {
@@ -290,6 +320,7 @@ export class Session {
   }
 
   close() {
+    clearTimeout(this.#mockTimer);
     this.#abort?.abort();
     this.#rpc?.close();
   }

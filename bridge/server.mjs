@@ -169,6 +169,7 @@ export async function start(options) {
           await session.send(data);
         }
         else if (pathname === "/api/respond") session.respond(data.id, data.decision, data.answers);
+        else if (pathname === "/api/interrupt") await session.interrupt();
         else if (pathname === "/api/compact") await session.compact();
         else if (pathname === "/api/refresh") await session.refresh();
         else return json(response, 404, { error: "接口不存在" });

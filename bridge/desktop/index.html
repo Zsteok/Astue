@@ -52,7 +52,7 @@
     <form id="send" class="composer">
       <label class="sr-only" for="prompt">输入消息</label>
       <textarea id="prompt" rows="2" placeholder="输入消息，或使用 / 调用能力、@ 引用文件" aria-controls="suggestions" required maxlength="12000"></textarea>
-      <div class="composer-bar"><div class="composer-shortcuts"><button type="button" id="slash" class="key-button" title="查找命令" aria-label="查找命令">/</button><button type="button" id="mention" class="key-button" title="引用文件" aria-label="引用文件">@</button><span id="skill-selection"></span></div><div class="composer-actions"><span id="composer-hint">Ctrl + Enter 发送</span><button type="submit" id="sendButton" class="send-button" aria-label="发送"><svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></button></div></div>
+      <div class="composer-bar"><div class="composer-shortcuts"><button type="button" id="slash" class="key-button" title="查找命令" aria-label="查找命令">/</button><button type="button" id="mention" class="key-button" title="引用文件" aria-label="引用文件">@</button><span id="skill-selection"></span></div><div class="composer-actions"><span id="composer-hint">Ctrl + Enter 发送</span><button type="button" id="interrupt" class="quiet-button" hidden>停止任务</button><button type="submit" id="sendButton" class="send-button" aria-label="发送"><svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></button></div></div>
     </form>
   </section>
   <section id="overview-view" class="view overview-view" aria-labelledby="view-title" hidden>

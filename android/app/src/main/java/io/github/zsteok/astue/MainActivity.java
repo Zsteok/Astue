@@ -51,7 +51,7 @@ public final class MainActivity extends Activity {
     private UiStrings strings;
     private EditText address, token, prompt;
     private Spinner mode, model, effort;
-    private Button exportButton, welcomeAction;
+    private Button exportButton, welcomeAction, interrupt;
     private ImageButton roleTrigger, send;
     private android.widget.ImageView navigator;
     private ScrollView suggestionPane;
@@ -295,6 +295,11 @@ public final class MainActivity extends Activity {
         prompt.setMinHeight(dp(44));
         prompt.setMaxLines(4);
         composer.addView(prompt, new LinearLayout.LayoutParams(0, -2, 1));
+        interrupt = button(composer, "停止任务", () -> {
+            interrupt.setEnabled(false);
+            request("interrupt", new JSONObject(), result -> render(result));
+        });
+        interrupt.setVisibility(View.GONE);
         send = iconButton(composer, AstueIcon.Mark.SEND, "发送", this::send, true);
         prompt.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -567,6 +572,8 @@ public final class MainActivity extends Activity {
         showError(state.optString("error"));
         send.setEnabled(!state.optString("status").equals("running"));
         send.setAlpha(send.isEnabled() ? 1f : .45f);
+        interrupt.setVisibility(send.isEnabled() ? View.GONE : View.VISIBLE);
+        interrupt.setEnabled(true);
     }
 
     private void render(JSONObject state) {

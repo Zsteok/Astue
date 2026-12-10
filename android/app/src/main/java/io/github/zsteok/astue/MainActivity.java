@@ -389,18 +389,46 @@ public final class MainActivity extends Activity {
 
     private void connectDialog() {
         LinearLayout settings = column();
-        settings.setPadding(dp(16), 0, dp(16), 0);
+        settings.setPadding(dp(22), dp(12), dp(22), dp(16));
+        TextView modeLabel = label(settings, "运行模式", 13);
+        modeLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         mode = new GlassSpinner(this, look);
         mode.setContentDescription(tr("运行模式"));
         setChoices(mode, new String[]{"电脑桌面桥 · HTTPS", "本机 PRoot · 回环", "SSH 转发 · 回环"});
-        settings.addView(mode);
+        LinearLayout.LayoutParams modeSize = new LinearLayout.LayoutParams(-1, dp(48));
+        modeSize.topMargin = dp(8);
+        settings.addView(mode, modeSize);
+        TextView addressLabel = label(settings, "桥接地址", 13);
+        addressLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        LinearLayout.LayoutParams addressLabelSize = new LinearLayout.LayoutParams(-1, -2);
+        addressLabelSize.topMargin = dp(18);
+        addressLabel.setLayoutParams(addressLabelSize);
         address = input("https://电脑.tailnet.ts.net");
         address.setText(getPreferences(MODE_PRIVATE).getString("address", ""));
         token = input("桥接令牌");
         token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        settings.addView(address);
-        settings.addView(token);
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(tr("连接 Astue")).setView(settings)
+        LinearLayout.LayoutParams addressSize = new LinearLayout.LayoutParams(-1, -2);
+        addressSize.topMargin = dp(8);
+        settings.addView(address, addressSize);
+        TextView tokenLabel = label(settings, "桥接令牌", 13);
+        tokenLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        LinearLayout.LayoutParams tokenLabelSize = new LinearLayout.LayoutParams(-1, -2);
+        tokenLabelSize.topMargin = dp(18);
+        tokenLabel.setLayoutParams(tokenLabelSize);
+        LinearLayout.LayoutParams tokenSize = new LinearLayout.LayoutParams(-1, -2);
+        tokenSize.topMargin = dp(8);
+        settings.addView(token, tokenSize);
+        GlassScrollView settingsScroll = new GlassScrollView(this, look, look.glass);
+        settingsScroll.setHeightLimit(getResources().getDisplayMetrics().heightPixels / 2);
+        settingsScroll.addView(settings);
+        TextView dialogTitle = new TextView(this);
+        dialogTitle.setText(tr("连接 Astue"));
+        dialogTitle.setTextColor(look.front);
+        dialogTitle.setTextSize(22);
+        dialogTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        dialogTitle.setGravity(Gravity.CENTER);
+        dialogTitle.setPadding(dp(20), dp(22), dp(20), dp(4));
+        AlertDialog dialog = new AlertDialog.Builder(this).setCustomTitle(dialogTitle).setView(settingsScroll)
                 .setNegativeButton(tr("取消"), null).setPositiveButton(tr("连接"), null).create();
         dialog.setOnShowListener(v -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             try {

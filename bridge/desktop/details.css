@@ -281,6 +281,23 @@
   background:color-mix(in srgb,var(--title) 13%,transparent);
   backdrop-filter:none;
 }
+#connection-dialog {
+  --popup-width:390px;
+  padding:26px clamp(22px,7vw,34px) 30px;
+  text-align:center;
+}
+#connection-dialog .dialog-heading { justify-content:center; }
+#connection-dialog .dialog-heading .brand-mark {
+  width:48px;height:48px;border-radius:16px;
+}
+#connection-dialog .close-dialog { position:absolute;top:16px;right:16px; }
+#connection-dialog h2 { margin:17px 0 8px;line-height:1.2; }
+#connection-dialog > p { margin:0 auto 24px;max-width:28ch;line-height:1.6; }
+#connection-dialog #connect { display:flex;flex-direction:column;text-align:left;gap:9px; }
+#connection-dialog #connect label { font-size:13px;font-weight:650;color:var(--title); }
+#connection-dialog #token { margin:0;min-height:50px;padding:10px 13px;font-size:16px; }
+#connection-dialog #connect-error { margin:0;line-height:1.45; }
+#connection-dialog #connect .wide { margin:12px 0 0;min-height:50px; }
 @keyframes glass-open {
   from { opacity:0; }
   to { opacity:1; }

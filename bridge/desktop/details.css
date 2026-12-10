@@ -156,6 +156,25 @@
 .shell a.button { text-decoration:none; }
 .shell .brand-mark { box-shadow:inset 0 1px 1px var(--control-shine),0 2px 8px var(--control-shadow); }
 .shell .role-trigger img { background:transparent; }
+.shell .mast :is(a.brand,button,.connection),
+.shell .mast :is(a.brand,button):is(:hover,:active,[aria-expanded=true]) {
+  background:none !important;
+  border-color:transparent !important;
+  box-shadow:none !important;
+  color:var(--title) !important;
+}
+.shell .mast .brand-mark {
+  background:none;
+  box-shadow:none;
+  color:var(--accent);
+}
+.shell .mast a.brand,
+.shell .mast a.brand:active {
+  scale:none !important;
+  transform:none !important;
+  transition:none !important;
+}
+.shell .mast .role-trigger img { background:none; }
 .shell .workspace-mark { border-radius:14px; }
 .suggestions .suggestion-row { border:1px solid transparent; }
 .shell :is(.quiet-button,.icon-button,.key-button,.send-button,.role-trigger) { border-radius:999px; }

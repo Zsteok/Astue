@@ -126,7 +126,9 @@ public final class MainActivity extends Activity {
         status.setMaxLines(1);
         status.setEllipsize(android.text.TextUtils.TruncateAt.END);
         Button connect = button(top, "连接", this::connectDialog);
-        primary(connect);
+        connect.setTextColor(look.primary);
+        connect.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        connect.setStateListAnimator(null);
         roleTrigger = new ImageButton(this);
         roleTrigger.setPadding(dp(4), dp(4), dp(4), dp(4));
         roleTrigger.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -135,7 +137,9 @@ public final class MainActivity extends Activity {
         avatarSize.setMargins(dp(2), 0, dp(2), 0);
         top.addView(roleTrigger, avatarSize);
         refreshRoleMark();
-        iconButton(top, AstueIcon.Mark.TUNE, "运行面板", this::toggleRuntime, false);
+        ImageButton runtimeControl = iconButton(top, AstueIcon.Mark.TUNE, "运行面板", this::toggleRuntime, false);
+        runtimeControl.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        runtimeControl.setStateListAnimator(null);
 
         LinearLayout runtime = column();
         runtime.setPadding(dp(14), dp(10), dp(14), dp(13));
@@ -1261,7 +1265,8 @@ public final class MainActivity extends Activity {
         if (roleTrigger == null) return;
         roleTrigger.setContentDescription(tr("选择角色") + " · " + Cast.NAMES[activeRole]);
         roleTrigger.setImageResource(Cast.ART[activeRole]);
-        look.interactive(roleTrigger, Cast.TINT[activeRole], 22);
+        roleTrigger.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        roleTrigger.setStateListAnimator(null);
         if (navigator != null) navigator.setImageResource(Cast.ART[activeRole]);
         if (welcome != null) welcome.setBackground(look.raised(22, Cast.TINT[activeRole]));
     }

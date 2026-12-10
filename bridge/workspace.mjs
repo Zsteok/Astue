@@ -34,14 +34,17 @@ export async function diff(root) {
     if (error.code !== 128) throw error;
     hasHead = false;
   }
-  const options = ["diff", "--no-ext-diff", "--no-textconv", "--no-renames",
-    ...(hasHead ? ["HEAD"] : ["--cached"])];
-  const changed = await git(root, [...options, "--name-only", "-z", "--"]);
-  const visible = changed.split("\0").filter(publicPath).slice(0, 4000);
   const output = [];
-  for (let start = 0; start < visible.length; start += 80) {
-    const chunk = visible.slice(start, start + 80);
-    output.push(await git(root, [...options, "--", ...chunk]));
+  const sources = hasHead ? [["HEAD"]] : [["--cached"], []];
+  for (const source of sources) {
+    const options = ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", ...source];
+    const changed = await git(root, [...options, "--name-only", "-z", "--"]);
+    const visible = changed.split("\0").filter(publicPath).slice(0, 4000);
+    for (let start = 0; start < visible.length; start += 80) {
+      const chunk = visible.slice(start, start + 80);
+      output.push(await git(root, [...options, "--", ...chunk]));
+      if (output.join("").length > 180000) break;
+    }
     if (output.join("").length > 180000) break;
   }
   const added = (await git(root, ["ls-files", "--others", "--exclude-standard", "-z"]))

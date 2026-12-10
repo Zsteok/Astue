@@ -78,6 +78,10 @@ test("live changes work in a new Git workspace before its first commit", async (
   const staged = await api();
   assert.equal(staged.status, 200);
   assert.match((await staged.json()).diff, /\+hello/);
+  await writeFile(join(root, "draft.txt"), "hello\ncontinued work\n");
+  const both = (await (await api()).json()).diff;
+  assert.match(both, /\+hello/);
+  assert.match(both, /\+continued work/);
 });
 
 test("workspace avoids ignored secrets and confines artifact downloads", async (t) => {

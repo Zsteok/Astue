@@ -391,7 +391,7 @@
     --top-edge-depth:56px;
   }
   :is(.workspace-view,.overview-view) > .scroll-fade-bottom {
-    --edge-color:color-mix(in srgb,var(--page) 58%,var(--surface));
+    --edge-color:var(--surface);
   }
 }
 

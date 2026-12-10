@@ -218,18 +218,18 @@ select { min-height:40px; font-size:12px; }
   .connection { color:var(--muted);font-size:10px;min-height:29px;padding:4px 6px; }
   .stage {
     display:block;min-height:0;overflow:visible;
-    background:none;border:0;box-shadow:none;
+    background:none;border:0;box-shadow:none;margin-bottom:var(--dock-space);
   }
   .main-surface {
     min-height:0;border-radius:20px;overflow:clip;
-    background:linear-gradient(to bottom,var(--surface) calc(100% - var(--dock-space) - 24px),
-      transparent calc(100% - var(--dock-space) + 8px));
+    background:var(--surface);
+    box-shadow:0 8px 24px -14px var(--optical-shadow);
   }
   .surface-header { padding:13px 13px 10px; }
   .surface-header h1 { font-size:25px; }
   .context-label { font-size:10px; }
   .chat-scroll { max-height:none;padding:14px 11px 10px; }
-  .chat { padding-bottom:var(--dock-space); }
+  .chat { padding-bottom:0; }
   .composer { width:calc(100% - 17px);margin:0 auto 8px;padding:5px 6px;border-radius:18px; }
   .composer textarea { font-size:16px;min-height:44px; }
   #composer-hint { display:none; }
@@ -297,8 +297,8 @@ select { min-height:40px; font-size:12px; }
   :root[data-keyboard=true] .shell { --dock-space:0px; }
   :root[data-keyboard=true] .main-surface { background:var(--surface); }
 
-  .workspace-view { padding:10px 10px calc(10px + var(--dock-space));max-height:none; }
-  .overview-view { padding:11px 11px calc(11px + var(--dock-space)); }
+  .workspace-view { padding:10px 10px 16px;max-height:none; }
+  .overview-view { padding:11px 11px 17px; }
   .overview-hero { min-height:205px;padding:13px;grid-template-columns:minmax(0,1fr) 34%; }
   .overview-copy p { font-size:12px; }
   .overview-actions { grid-template-columns:1fr; }

@@ -101,6 +101,12 @@ test("workspace avoids ignored secrets and confines artifact downloads", async (
   assert.notEqual(live.revision, revision);
   await writeFile(join(root, "guide.md"), "before");
   assert.equal((await (await api("diff")).json()).diff, "");
+  await writeFile(join(root, "new-file.txt"), "new content\n");
+  await writeFile(join(root, "private.key"), "hidden-key");
+  const newFileDiff = (await (await api("diff")).json()).diff;
+  assert.match(newFileDiff, /new-file\.txt/);
+  assert.match(newFileDiff, /\+new content/);
+  assert.doesNotMatch(newFileDiff, /hidden-key|private\.key/);
   assert.deepEqual((await (await api("artifacts")).json()).files, ["说明.md"]);
   assert.equal(await (await api("artifact?path=" + encodeURIComponent("说明.md"))).text(), "artifact");
   assert.equal((await api("artifact?path=..%2F%2Eenv")).status, 400);

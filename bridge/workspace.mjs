@@ -37,12 +37,33 @@ export async function diff(root) {
     output.push(await git(root, [...options, "HEAD", "--", ...chunk]));
     if (output.join("").length > 180000) break;
   }
+  const added = (await git(root, ["ls-files", "--others", "--exclude-standard", "-z"]))
+    .split("\0").filter(publicPath).slice(0, 4000);
+  for (const file of added) {
+    if (output.join("").length >= 180000) break;
+    try {
+      const { handle } = await readFile(root, file, false, true);
+      let bytes;
+      try { bytes = await handle.readFile(); } finally { await handle.close(); }
+      if (bytes.includes(0)) continue;
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      const lines = text.split("\n");
+      if (lines.at(-1) === "") lines.pop();
+      const name = JSON.stringify(file);
+      output.push(`diff --git ${name} ${name}\nnew file mode 100644\n--- /dev/null\n+++ ${name}\n@@ -0,0 +1,${lines.length} @@\n`
+        + lines.map((line) => "+" + line).join("\n") + (lines.length ? "\n" : ""));
+    } catch (error) {
+      if (["ENOENT", "EISDIR"].includes(error.code) || error instanceof TypeError ||
+          /未共享|大小限制|超出共享范围/.test(error.message)) continue;
+      throw error;
+    }
+  }
   return output.join("").slice(0, 180000);
 }
 
-export async function readFile(root, file, artifacts) {
+export async function readFile(root, file, artifacts, alreadyListed = false) {
   if (!publicPath(file)) throw new Error("文件路径不可用");
-  if (artifacts ? !allowedArtifact.test(file) : !(await files(root)).includes(file)) {
+  if (artifacts ? !allowedArtifact.test(file) : !alreadyListed && !(await files(root)).includes(file)) {
     throw new Error("文件未共享");
   }
   const target = await realpath(resolve(root, file));

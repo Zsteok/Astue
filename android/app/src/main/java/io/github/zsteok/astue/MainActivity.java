@@ -80,7 +80,7 @@ public final class MainActivity extends Activity {
         super.onCreate(bundle);
         strings = new UiStrings(this, preferences.getString("language", "system"));
         activeRole = Math.max(0, Math.min(Cast.ART.length - 1, getPreferences(MODE_PRIVATE).getInt("cast", 0)));
-        look = new AstueLook(this, getPreferences(MODE_PRIVATE).getBoolean("frosted", false),
+        look = new AstueLook(this, false,
                 getPreferences(MODE_PRIVATE).getBoolean("mint", false), dark);
         getWindow().setStatusBarColor(look.page);
         getWindow().setNavigationBarColor(look.page);
@@ -345,13 +345,11 @@ public final class MainActivity extends Activity {
         String modeChoice = preferences.getString("display-mode", "system");
         String languageChoice = preferences.getString("language", "system");
         boolean mint = preferences.getBoolean("mint", false);
-        boolean frosted = preferences.getBoolean("frosted", false);
         LinearLayout settings = column();
         settings.setPadding(dp(22), dp(6), dp(22), dp(12));
         Spinner display = preference(settings, "显示模式", new String[]{"白天", "黑夜", "跟随系统"},
                 Math.max(0, java.util.Arrays.asList(modes).indexOf(modeChoice)));
-        Spinner palette = preference(settings, "主题配色", new String[]{"蜜桃花雾", "薄荷云朵"}, mint ? 1 : 0);
-        Spinner finish = preference(settings, "玻璃材质", new String[]{"通透", "柔雾"}, frosted ? 1 : 0);
+        Spinner palette = preference(settings, "主题配色", new String[]{"Rose Quartz", "Jade Mist"}, mint ? 1 : 0);
         Spinner language = preference(settings, "语言", UiStrings.NAMES,
                 Math.max(0, java.util.Arrays.asList(UiStrings.CODES).indexOf(languageChoice)));
         ScrollView scroll = new GlassScrollView(this, look, look.glass);
@@ -361,11 +359,10 @@ public final class MainActivity extends Activity {
                     String newMode = modes[display.getSelectedItemPosition()];
                     String newLanguage = UiStrings.CODES[language.getSelectedItemPosition()];
                     boolean newMint = palette.getSelectedItemPosition() == 1;
-                    boolean newFrosted = finish.getSelectedItemPosition() == 1;
                     if (modeChoice.equals(newMode) && languageChoice.equals(newLanguage)
-                            && mint == newMint && frosted == newFrosted) return;
+                            && mint == newMint) return;
                     preferences.edit().putString("display-mode", newMode).putString("language", newLanguage)
-                            .putBoolean("mint", newMint).putBoolean("frosted", newFrosted).apply();
+                            .putBoolean("mint", newMint).apply();
                     recreate();
                 }).setNegativeButton(tr("取消"), null));
     }

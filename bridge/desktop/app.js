@@ -468,8 +468,8 @@ navigationDock.addEventListener("click", (event) => {
   event.stopPropagation();
 }, true);
 const darkPreference = matchMedia("(prefers-color-scheme: dark)");
-const settings = { mode: "system", theme: "petal", glass: "clear", language: "system" };
-const choices = { mode: ["light", "dark", "system"], theme: ["petal", "mint"], glass: ["clear", "frost"],
+const settings = { mode: "system", theme: "petal", language: "system" };
+const choices = { mode: ["light", "dark", "system"], theme: ["petal", "mint"],
   language: languages.map(([id]) => id) };
 for (const [type, values] of Object.entries(choices)) {
   try {
@@ -515,9 +515,9 @@ languageChoice.onchange = () => {
 window.addEventListener("languagechange", () => { if (settings.language === "system") applyLanguage(); });
 function applyAppearance() {
   desktopMaterial.dataset.theme = settings.theme;
-  desktopMaterial.dataset.glass = settings.glass;
+  desktopMaterial.dataset.glass = "clear";
   desktopMaterial.dataset.color = settings.mode === "system" ? (darkPreference.matches ? "dark" : "light") : settings.mode;
-  for (const type of ["mode", "theme", "glass"]) {
+  for (const type of ["mode", "theme"]) {
     const options = [...document.querySelectorAll("[data-" + type + "-choice]")];
     const group = options[0].parentElement;
     const selected = options.findIndex((option) => option.dataset[type + "Choice"] === settings[type]);
@@ -526,7 +526,7 @@ function applyAppearance() {
     options.forEach((option, index) => option.setAttribute("aria-pressed", index === selected));
   }
 }
-for (const type of ["mode", "theme", "glass"]) {
+for (const type of ["mode", "theme"]) {
   for (const option of document.querySelectorAll("[data-" + type + "-choice]")) {
     option.onclick = () => {
       remember(type, option.dataset[type + "Choice"]);

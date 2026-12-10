@@ -61,6 +61,25 @@ test("live preview explicitly enables the browser reload client", async (t) => {
   assert.equal((await fetch(base + "/api/state")).status, 401);
 });
 
+test("live changes work in a new Git workspace before its first commit", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "astue-new-repo-"));
+  execFileSync("git", ["-C", root, "init"], { stdio: "ignore" });
+  await writeFile(join(root, "draft.txt"), "hello\n");
+  const server = await start({ port: 0, token, root });
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    await rm(root, { recursive: true, force: true });
+  });
+  const api = () => fetch("http://127.0.0.1:" + server.address().port + "/api/diff", { headers: auth });
+  const first = await api();
+  assert.equal(first.status, 200);
+  assert.match((await first.json()).diff, /\+hello/);
+  execFileSync("git", ["-C", root, "add", "draft.txt"], { stdio: "ignore" });
+  const staged = await api();
+  assert.equal(staged.status, 200);
+  assert.match((await staged.json()).diff, /\+hello/);
+});
+
 test("workspace avoids ignored secrets and confines artifact downloads", async (t) => {
   const folder = await mkdtemp(join(tmpdir(), "astue-"));
   const root = join(folder, "repo");

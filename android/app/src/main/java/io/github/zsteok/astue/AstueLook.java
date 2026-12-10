@@ -209,13 +209,15 @@ final class AstueLook {
             window.setGravity(Gravity.CENTER);
             window.setWindowAnimations(R.style.AstuePopupAnimation);
             window.setBackgroundDrawable(panel(blur));
-            window.setDimAmount(.16f);
+            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            window.setDimAmount(0f);
             int inputState = window.getAttributes().softInputMode & WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE;
             window.setSoftInputMode(inputState | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             if (blur) window.setBackgroundBlurRadius(dp(10));
         }
         dialog.show();
         if (window != null) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             int width = context.getResources().getDisplayMetrics().widthPixels;
             window.setLayout(Math.min(dp(550), width - dp(28)), ViewGroup.LayoutParams.WRAP_CONTENT);
             if (!popups.isEmpty()) cover(popups.get(popups.size() - 1), true);
@@ -240,7 +242,7 @@ final class AstueLook {
         decor.setScaleX(1f);
         decor.setScaleY(1f);
         decor.setAlpha(covered ? 0f : 1f);
-        window.setDimAmount(covered ? 0f : .16f);
+        window.setDimAmount(0f);
     }
 
     void reveal(View view) {

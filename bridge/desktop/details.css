@@ -288,8 +288,9 @@
 .modal[data-covered] { opacity:0;animation:none; }
 .modal[data-covered]::backdrop { display:none; }
 .modal::backdrop {
-  background:color-mix(in srgb,var(--title) 13%,transparent);
+  background:transparent;
   backdrop-filter:none;
+  -webkit-backdrop-filter:none;
 }
 #connection-dialog {
   --popup-width:390px;

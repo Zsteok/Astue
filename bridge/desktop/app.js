@@ -331,8 +331,25 @@ byId("connect").onsubmit = async (event) => {
 byId("open-connect").onclick = connectDialog;
 byId("welcome-connect").onclick = connectDialog;
 const popupStack = [];
+const closingPopups = new WeakMap();
+
+function closePopup(dialog) {
+  if (!dialog?.open || closingPopups.has(dialog)) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { dialog.close(); return; }
+  const animation = dialog.animate([{ opacity:1 }, { opacity:0 }], {
+    duration:150, easing:"ease-in", fill:"forwards",
+  });
+  closingPopups.set(dialog, animation);
+  animation.finished.then(() => {
+    closingPopups.delete(dialog);
+    if (dialog.open) dialog.close();
+    animation.cancel();
+  }).catch(() => {});
+}
 
 function openPopup(dialog, focus) {
+  const closing = closingPopups.get(dialog);
+  if (closing) { closingPopups.delete(dialog); closing.cancel(); }
   if (dialog.open) return;
   byId("suggestions").replaceChildren();
   const trigger = document.activeElement;
@@ -343,7 +360,13 @@ function openPopup(dialog, focus) {
 }
 
 for (const dialog of document.querySelectorAll(".modal")) {
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closePopup(dialog);
+  });
   dialog.addEventListener("close", () => {
+    closingPopups.get(dialog)?.cancel();
+    closingPopups.delete(dialog);
     const index = popupStack.findIndex((entry) => entry.dialog === dialog);
     if (index === -1 || dialog.open) return;
     const wasTop = index === popupStack.length - 1;
@@ -410,7 +433,7 @@ byId("choice-options").addEventListener("keydown", (event) => {
 });
 
 byId("devices").onclick = () => openPopup(byId("device-dialog"));
-document.querySelectorAll(".close-dialog").forEach((control) => { control.onclick = () => control.closest("dialog").close(); });
+document.querySelectorAll(".close-dialog").forEach((control) => { control.onclick = () => closePopup(control.closest("dialog")); });
 byId("models").onchange = () => {
   const selected = state?.models.find((model) => model.id === byId("models").value);
   if (selected?.role) rememberRole(selected.role);

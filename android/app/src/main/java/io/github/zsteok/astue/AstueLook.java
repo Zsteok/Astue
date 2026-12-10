@@ -207,11 +207,12 @@ final class AstueLook {
             boolean blur = android.os.Build.VERSION.SDK_INT >= 31
                     && window.getWindowManager().isCrossWindowBlurEnabled();
             window.setGravity(Gravity.CENTER);
+            window.setWindowAnimations(R.style.AstuePopupAnimation);
             window.setBackgroundDrawable(panel(blur));
             window.setDimAmount(.16f);
             int inputState = window.getAttributes().softInputMode & WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE;
             window.setSoftInputMode(inputState | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-            if (blur) window.setBackgroundBlurRadius(dp(17));
+            if (blur) window.setBackgroundBlurRadius(dp(10));
         }
         dialog.show();
         if (window != null) {
@@ -230,7 +231,6 @@ final class AstueLook {
                     view.removeOnAttachStateChangeListener(this);
                 }
             });
-            reveal(decor);
         }
     }
 

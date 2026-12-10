@@ -136,6 +136,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams avatarSize = new LinearLayout.LayoutParams(dp(44), dp(44));
         avatarSize.setMargins(dp(2), 0, dp(2), 0);
         top.addView(roleTrigger, avatarSize);
+        roleTrigger.setVisibility(View.GONE);
         refreshRoleMark();
         ImageButton runtimeControl = iconButton(top, AstueIcon.Mark.TUNE, "运行面板", this::toggleRuntime, false);
         runtimeControl.setBackgroundColor(android.graphics.Color.TRANSPARENT);
@@ -152,6 +153,7 @@ public final class MainActivity extends Activity {
         button(runtimeHeading, "关闭", runtimePopup::dismiss);
 
         profiles = new HorizontalScrollViewBuilder().add(runtime);
+        ((View) profiles.getParent()).setVisibility(View.GONE);
         refreshProfiles();
         LinearLayout options = row(runtime);
         model = new GlassSpinner(this, look);
@@ -160,6 +162,7 @@ public final class MainActivity extends Activity {
         effort.setContentDescription(tr("推理强度"));
         options.addView(model, new LinearLayout.LayoutParams(0, dp(44), 3));
         options.addView(effort, new LinearLayout.LayoutParams(0, dp(44), 2));
+        options.setVisibility(View.GONE);
         setChoices(model, new String[]{"后端默认"});
         setChoices(effort, new String[]{"默认推理"});
         model.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -230,7 +233,7 @@ public final class MainActivity extends Activity {
         LinearLayout content = column();
         welcome = column();
         welcome.setPadding(dp(15), dp(17), dp(10), dp(15));
-        welcome.setBackground(look.raised(22, Cast.TINT[activeRole]));
+        welcome.setBackground(look.raised(22, look.chat));
         LinearLayout overview = row(welcome);
         overview.setGravity(android.view.Gravity.CENTER_VERTICAL);
         LinearLayout copy = column();
@@ -248,7 +251,6 @@ public final class MainActivity extends Activity {
         navigator.setImageResource(Cast.ART[activeRole]);
         navigator.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         navigator.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        overview.addView(navigator, new LinearLayout.LayoutParams(dp(106), dp(141)));
         content.addView(welcome);
         plan = column();
         plan.setVisibility(View.GONE);
@@ -1192,10 +1194,8 @@ public final class MainActivity extends Activity {
                 usageMeter(dashboard, "输入缓存", rate + "%", rate, "");
             } else usageMeter(dashboard, "输入缓存", "无数据", -1, "");
         } else usageMeter(dashboard, "上下文", "等待数据", -1, "");
-        usageMeter(dashboard, "Wren", "无额度数据", -1, "");
-        usageMeter(dashboard, "Ember", "无额度数据", -1, "");
         JSONObject limits = snapshot.optJSONObject("limits");
-        if (limits == null) usageMeter(dashboard, "Skye", "无额度数据", -1, "");
+        if (limits == null) usageMeter(dashboard, "额度", "无额度数据", -1, "");
         else {
             JSONObject pools = limits.optJSONObject("rateLimitsByLimitId");
             if (pools != null && pools.length() > 0) pools.keys().forEachRemaining(key -> quotaLine(dashboard, pools.optJSONObject(key)));
@@ -1209,7 +1209,7 @@ public final class MainActivity extends Activity {
 
     private void quotaLine(LinearLayout dashboard, JSONObject pool) {
         if (pool == null) return;
-        String label = pool.optString("limitName", "Codex");
+        String label = tr("额度");
         for (String key : new String[]{"primary", "secondary"}) {
             JSONObject window = pool.optJSONObject(key);
             if (window == null) continue;
@@ -1268,7 +1268,7 @@ public final class MainActivity extends Activity {
         roleTrigger.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         roleTrigger.setStateListAnimator(null);
         if (navigator != null) navigator.setImageResource(Cast.ART[activeRole]);
-        if (welcome != null) welcome.setBackground(look.raised(22, Cast.TINT[activeRole]));
+        if (welcome != null) welcome.setBackground(look.raised(22, look.chat));
     }
 
     private void chooseCast(int index) {

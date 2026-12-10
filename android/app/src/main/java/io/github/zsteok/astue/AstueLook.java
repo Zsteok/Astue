@@ -79,7 +79,7 @@ final class AstueLook {
 
     GradientDrawable raised(float radius, int tint) {
         int[] colors = frosted ? new int[]{glass, tile}
-                : new int[]{dark ? tile : 0xffffffff, glass, dark ? chat : tint};
+                : new int[]{dark ? tile : glass, glass, dark ? chat : tint};
         GradientDrawable shape = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
         shape.setCornerRadius(dp(radius));
         shape.setStroke(dp(1), line);
@@ -163,7 +163,7 @@ final class AstueLook {
         GradientDrawable shape = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[]{alpha(glass, Math.min(247, opacity + 18)), alpha(tile, opacity)});
         shape.setCornerRadius(dp(26));
-        shape.setStroke(dp(1), alpha(Color.WHITE, dark ? 61 : 202));
+        shape.setStroke(dp(1), alpha(dark ? Color.WHITE : front, dark ? 45 : 35));
         return shape;
     }
 
